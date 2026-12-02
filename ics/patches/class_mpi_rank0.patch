@@ -1,0 +1,133 @@
+--- a/src/plugins/transfer_CLASS.cc	2026-12-02 03:00:47.493007199 +0000
++++ b/src/plugins/transfer_CLASS.cc	2026-12-02 03:00:47.505007199 +0000
+@@ -62,7 +62,8 @@
+     struct output op_;           /* for output files */
+ 
+     ClassParams pars_;
+-    bool class_dofree_;
++    // must start false: ranks that never call CLASS (see constructor) still run free_class() in the destructor
++    bool class_dofree_ = false;
+     cosmology::total_type_t total_type_;
+ 
+ private:
+@@ -500,7 +501,9 @@
+   {
+     this->tf_isnormalised_ = true;
+ 
+-    ofs_class_input_.open(cf.get_path_relative_to_config("input_class_parameters.ini"), std::ios::trunc);
++    // only rank 0 runs CLASS (see below), so only rank 0 writes the control .ini file
++    if (CONFIG::MPI_task_rank == 0)
++      ofs_class_input_.open(cf.get_path_relative_to_config("input_class_parameters.ini"), std::ios::trunc);
+ 
+     // all cosmological parameters need to be passed through the_cosmo_calc
+     ztarget_ = pcf_->get_value_safe<double>("cosmology", "ztarget", 0.0);
+@@ -533,9 +536,64 @@
+     int nres = pcf_->get_value<double>("setup", "GridRes");
+     kmax_ = std::max(20.0, 2.0 * M_PI / lbox * nres / 2 * sqrt(3) * 2.0); // 120% of spatial diagonal, or k=10h Mpc-1
+ 
+-    // initialise CLASS and get the normalisation
+-    this->init_ClassEngine();
+-    double A_s_ = pm_.A_s;//the_ClassEngine_->get_A_s(); // this either the input one, or the one computed from sigma8
++    // Only rank 0 runs CLASS. All other ranks receive the finished tables via MPI_Bcast below.
++    // Without this every rank ran CLASS on its own (each with its own OpenMP threads), which is
++    // wasteful and, on a shared file system, can stall the start-up of multi-node runs.
++    // CLASS keeps its state in global C structures, so it is run, read out and freed entirely on rank 0.
++    double A_s_ = 0.0;
++    int class_status = 0;           // 0 = ok, 1 = rank 0 failed
++    std::string class_errmsg;
++
++    // tables at z=0 (suffix 0) and at z=ztarget
++    std::vector<double> k0, dc0, tc0, db0, tb0, dn0, tn0, dm0, tm0;
++    std::vector<double> k, dc, tc, db, tb, dn, tn, dm, tm;
++
++    if (CONFIG::MPI_task_rank == 0)
++    {
++      try
++      {
++        // initialise CLASS and get the normalisation
++        this->init_ClassEngine();
++        A_s_ = pm_.A_s; // this either the input one, or the one computed from sigma8
++
++        this->run_ClassEngine(0.0, k0, dc0, tc0, db0, tb0, dn0, tn0, dm0, tm0);
++        this->run_ClassEngine(ztarget_, k, dc, tc, db, tb, dn, tn, dm, tm);
++
++        // Free CLASS structures immediately after extracting transfer function data
++        // to avoid keeping ~116 MB in memory throughout the entire run
++        this->free_class();
++      }
++      catch (const std::exception &e)
++      {
++        class_status = 1;
++        class_errmsg = e.what();
++        this->free_class();
++      }
++    }
++
++#if defined(USE_MPI)
++    // tell every rank whether rank 0 succeeded, so that a CLASS failure ends the run
++    // on all ranks instead of leaving them waiting in MPI_Bcast
++    MPI_Bcast(&class_status, 1, MPI_INT, 0, MPI_COMM_WORLD);
++    if (class_status == 0)
++    {
++      MPI_Bcast(&A_s_, 1, MPI_DOUBLE, 0, MPI_COMM_WORLD);
++
++      // broadcast a vector of doubles: length first, then the data
++      auto bcast_vec = [](std::vector<double> &v) {
++        unsigned long long n = v.size();
++        MPI_Bcast(&n, 1, MPI_UNSIGNED_LONG_LONG, 0, MPI_COMM_WORLD);
++        if (CONFIG::MPI_task_rank != 0)
++          v.assign(n, 0.0);
++        MPI_Bcast(v.data(), (int)n, MPI_DOUBLE, 0, MPI_COMM_WORLD);
++      };
++      for (auto *v : {&k0, &dc0, &tc0, &db0, &tb0, &dn0, &tn0, &dm0, &tm0,
++                      &k, &dc, &tc, &db, &tb, &dn, &tn, &dm, &tm})
++        bcast_vec(*v);
++    }
++#endif
++    if (class_status != 0)
++      throw std::runtime_error("CLASS failed on rank 0: " + class_errmsg);
+ 
+     // compute the normalisation to interface with MUSIC
+     double k_p = cosmo_params["k_p"] / cosmo_params["h"];
+@@ -558,20 +616,17 @@
+     }
+     music::ilog << colors::RESET << std::endl;
+ 
+-    std::vector<double> k, dc, tc, db, tb, dn, tn, dm, tm;
+-    this->run_ClassEngine(0.0, k, dc, tc, db, tb, dn, tn, dm, tm);
+-
+-    delta_c0_.set_data(k, dc);
+-    theta_c0_.set_data(k, tc);
+-    delta_b0_.set_data(k, db);
+-    theta_b0_.set_data(k, tb);
+-    delta_n0_.set_data(k, dn);
+-    theta_n0_.set_data(k, tn);
+-    delta_m0_.set_data(k, dm);
+-    theta_m0_.set_data(k, tm);
++    // transfer functions at z=0 (used for the 'zstart' back-scaling) ...
++    delta_c0_.set_data(k0, dc0);
++    theta_c0_.set_data(k0, tc0);
++    delta_b0_.set_data(k0, db0);
++    theta_b0_.set_data(k0, tb0);
++    delta_n0_.set_data(k0, dn0);
++    theta_n0_.set_data(k0, tn0);
++    delta_m0_.set_data(k0, dm0);
++    theta_m0_.set_data(k0, tm0);
+ 
+-     // compute the transfer function at z=z_target using CLASS engine
+-    this->run_ClassEngine(ztarget_, k, dc, tc, db, tb, dn, tn, dm, tm);
++    // ... and at z=z_target
+     delta_c_.set_data(k, dc);
+     theta_c_.set_data(k, tc);
+     delta_b_.set_data(k, db);
+@@ -589,10 +644,6 @@
+     tf_distinct_ = true;
+     tf_withvel_ = true;
+     tf_withtotal0_ = true;
+-
+-    // Free CLASS structures immediately after extracting transfer function data
+-    // to avoid keeping ~116 MB in memory throughout the entire run
+-    this->free_class();
+   }
+ 
+   ~transfer_CLASS_plugin()
