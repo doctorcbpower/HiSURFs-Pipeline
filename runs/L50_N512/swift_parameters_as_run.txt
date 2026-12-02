@@ -1,0 +1,189 @@
+# SWIFT parameters recorded in the z=4 snapshot of the N512 run (Parameters group), one per line.
+# This is what SWIFT actually used; the .yml files in this folder are the files we wrote and may differ.
+Cosmology:N_nu: 0
+Cosmology:N_ur: 0
+Cosmology:Omega_b: 0.0491
+Cosmology:Omega_cdm: 0.2630
+Cosmology:Omega_lambda: 0.6879
+Cosmology:Omega_m: -1
+Cosmology:Omega_r: 0
+Cosmology:T_nu_0: 0
+Cosmology:a_begin: 0.01
+Cosmology:a_end: 0.2
+Cosmology:h: 0.6751
+Cosmology:w_0: -1
+Cosmology:w_a: 0
+DomainDecomposition:adaptive: 1
+DomainDecomposition:initial_type: edgememory
+DomainDecomposition:itr: 100
+DomainDecomposition:metis_seed: -1
+DomainDecomposition:minfrac: 0.95
+DomainDecomposition:repartition_type: fullcosts
+DomainDecomposition:synchronous: 0
+DomainDecomposition:trigger: 0.05
+DomainDecomposition:use_fixed_costs: 0
+DomainDecomposition:usemetis: 0
+FOF:absolute_linking_length: -1.
+FOF:attaching_types: [0, 0, 0, 0, 0, 0, 0]
+FOF:basename: fof_output
+FOF:delta_time: -1
+FOF:dump_catalogue_when_seeding: 0
+FOF:group_id_default: 2147483647
+FOF:group_id_offset: 1
+FOF:linking_length_ratio: 0.2
+FOF:linking_types: [0, 1, 0, 0, 0, 0, 0]
+FOF:min_group_size: 20
+FOF:scale_factor_first: 0.1
+FOF:time_first: 0
+ForceChecks:exact_gravity_check_types:  [1, 1, 1, 1, 1, 1, 1]
+Gravity:MAC: adaptive
+Gravity:a_smooth: 1.25
+Gravity:allow_truncation_in_MAC: 0
+Gravity:comoving_DM_softening: 0.0057861
+Gravity:distributed_mesh: 1
+Gravity:epsilon_fmm: 0.001
+Gravity:eta: 0.025
+Gravity:max_adaptive_softening: 1.13427e+38
+Gravity:max_physical_DM_softening: 0.0057861
+Gravity:mesh_side_length: 1024
+Gravity:mesh_uses_local_patches: 1
+Gravity:min_adaptive_softening: 0
+Gravity:r_cut_max: 4.5
+Gravity:r_cut_min: 0
+Gravity:rebuild_active_fraction: 1.01
+Gravity:rebuild_frequency: 0.01
+Gravity:theta_cr: 0.7
+Gravity:use_tree_below_softening: 0
+InitialConditions:black_holes_smoothing_length: -1
+InitialConditions:cleanup_h_factors: 0
+InitialConditions:cleanup_smoothing_lengths: 0
+InitialConditions:cleanup_velocity_factors: 0
+InitialConditions:file_name: /scratch/pawsey1164/cpower/L50_N2048/ICs/L50_N512_swift.hdf5
+InitialConditions:generate_gas_in_ics: 0
+InitialConditions:metadata_group_name: ICs_parameters
+InitialConditions:periodic: 1
+InitialConditions:remap_ids: 0
+InitialConditions:replicate: 1
+InitialConditions:shift:  [0, 0, 0]
+InitialConditions:smoothing_length_scaling: 1
+InitialConditions:stars_smoothing_length: -1
+InternalUnitSystem:UnitCurrent_in_cgs: 1
+InternalUnitSystem:UnitLength_in_cgs: 3.08567758e24
+InternalUnitSystem:UnitMass_in_cgs: 1.98841e43
+InternalUnitSystem:UnitTemp_in_cgs: 1
+InternalUnitSystem:UnitVelocity_in_cgs: 1e5
+MetaData:run_name: Untitled SWIFT simulation
+Neutrino:generate_ics: 0
+Neutrino:neutrino_seed: 0
+Neutrino:use_delta_f: 0
+Neutrino:use_delta_f_mesh_only: 0
+Neutrino:use_linear_response: 0
+Neutrino:use_model_none: 0
+PhysicalConstants:G: 43.0092
+PhysicalConstants:mu_0: 1.95009e-30
+Restarts:basename: swift
+Restarts:delta_hours: 6.0
+Restarts:enable: 1
+Restarts:lustre_OST_checks: 0
+Restarts:lustre_OST_free: 0
+Restarts:lustre_OST_test: 0
+Restarts:max_run_time: 23.0
+Restarts:onexit: 1
+Restarts:resubmit_on_exit: 0
+Restarts:save: 1
+Restarts:stop_steps: 100
+Restarts:subdir: restart
+Scheduler:cell_extra_bparts: 0
+Scheduler:cell_extra_gparts: 200
+Scheduler:cell_extra_parts: 0
+Scheduler:cell_extra_sinks: 0
+Scheduler:cell_extra_sparts: 200
+Scheduler:cell_max_size: 8000000
+Scheduler:cell_recurse_size_pair_black_holes: 100
+Scheduler:cell_recurse_size_pair_hydro: 100
+Scheduler:cell_recurse_size_pair_sinks: 100
+Scheduler:cell_recurse_size_pair_stars: 100
+Scheduler:cell_recurse_size_self_black_holes: 100
+Scheduler:cell_recurse_size_self_hydro: 100
+Scheduler:cell_recurse_size_self_sinks: 100
+Scheduler:cell_recurse_size_self_stars: 100
+Scheduler:cell_split_size: 400
+Scheduler:cell_sub_size_pair_grav: 256000000
+Scheduler:cell_sub_size_pair_hydro: 256000000
+Scheduler:cell_sub_size_pair_stars: 256000000
+Scheduler:cell_sub_size_self_grav: 32000
+Scheduler:cell_sub_size_self_hydro: 32000
+Scheduler:cell_sub_size_self_stars: 32000
+Scheduler:cell_subdepth_diff_grav: 4
+Scheduler:dependency_graph_cell: 0
+Scheduler:dependency_graph_frequency: 0
+Scheduler:engine_foreign_alloc_margin: 1.05
+Scheduler:engine_max_parts_per_cooling: 10000
+Scheduler:engine_max_parts_per_ghost: 1000
+Scheduler:engine_max_sparts_per_ghost: 1000
+Scheduler:engine_redist_alloc_margin: 1.2
+Scheduler:free_foreign_during_rebuild: 0
+Scheduler:free_foreign_during_restart: 0
+Scheduler:grid_split_threshold: 400
+Scheduler:links_per_tasks: 25
+Scheduler:max_top_level_cells: 32
+Scheduler:mpi_message_limit: 4
+Scheduler:nr_queues: 64
+Scheduler:task_level_output_frequency: 0
+Scheduler:tasks_per_cell: 0
+Snapshots:UnitCurrent_in_cgs: 1
+Snapshots:UnitLength_in_cgs: 3.08568e+24
+Snapshots:UnitMass_in_cgs: 1.98841e+43
+Snapshots:UnitTemp_in_cgs: 1
+Snapshots:UnitVelocity_in_cgs: 100000
+Snapshots:basename: snap
+Snapshots:compression: 0
+Snapshots:delta_time: 1.10
+Snapshots:distributed: 1
+Snapshots:invoke_fof: 1
+Snapshots:invoke_ps: 0
+Snapshots:invoke_stf: 0
+Snapshots:lustre_OST_checks: 0
+Snapshots:lustre_OST_free: 0
+Snapshots:lustre_OST_test: 0
+Snapshots:output_list: ./output_list.txt
+Snapshots:output_list_on: 1
+Snapshots:run_on_dump: 0
+Snapshots:scale_factor_first: 0.0323
+Snapshots:select_output_on: 0
+Snapshots:subdir: snapshots
+Snapshots:subsample:  [0, 0, 0, 0, 0, 0, 0]
+Snapshots:subsample_fraction:  [0, 0, 0, 0, 0, 0, 0]
+Snapshots:time_first: 0
+Snapshots:use_delta_from_edge: 0
+Statistics:delta_time: 1.10
+Statistics:energy_file_name: statistics
+Statistics:output_list_on: 0
+Statistics:scale_factor_first: 0.011
+Statistics:time_first: 0
+Statistics:timestep_file_name: timesteps
+TimeIntegration:dt_RMS_use_gas_only: 0
+TimeIntegration:dt_max: 1e-2
+TimeIntegration:dt_min: 1e-10
+TimeIntegration:max_dt_RMS_factor: 0.25
+TimeIntegration:max_nr_rt_subcycles: 0
+
+# Code group (build provenance)
+# Allocators: Compiler version (probably glibc)
+# CFLAGS: '-flto -O3 -fomit-frame-pointer -malign-double -fstrict-aliasing -ffast-math -funroll-loops -march=znver3 -mavx2 -mfma -pthread -Wall -Wextra -Wno-unused-parameter -Wshadow -Werror -Wno-alloc-size-larger-than -Wstrict-prototypes'
+# Code: SWIFT
+# Code Version: 2026.04
+# Compiler Name: GCC
+# Compiler Version: 14.3.0
+# Configuration options: 'CC=cc MPICC=cc --enable-mpi --enable-parallel-hdf5 --with-hdf5=/opt/cray/pe/hdf5-parallel/1.14.3.9/gnu/12.3/bin/h5pcc --enable-mpi-mesh-gravity --with-fftw=/opt/cray/pe/fftw/3.3.10.11/x86_milan --enable-fof --with-gsl= --with-parmetis= --with-jemalloc= --with-lustreapi --with-gcc-arch=znver3 --with-metis='
+# FFTW library version: 3.x (details not available)
+# GSL library version: 2.8
+# Git Branch: master
+# Git Date: 2026-11-27 20:11:56 +0100
+# Git Revision: v2026.04-240-gaeb96379
+# HDF5 library version: 1.14.3
+# METIS library version: 5.1.0
+# MPI library: MPI VERSION    : CRAY MPICH version 9.1.0.794 (ANL base 4.3. (MPI std v4.1)
+# ParMETIS library version: 4.0.3
+# RandomSeed: [0]
+# Thread barriers: pthread

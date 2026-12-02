@@ -1,0 +1,64 @@
+#VERSION 1.16.1.MPI
+
+[File paths]
+SnapshotPath /scratch/pawsey1164/cpower/L50_N2048/snapshots
+HaloPath /scratch/pawsey1164/cpower/L50_N2048/snapshots
+SubhaloPath /scratch/pawsey1164/cpower/L50_N2048/hbt
+SnapshotFileBase snap
+SnapshotDirBase snap
+
+[File IO]
+SnapshotFormat swiftsim
+GroupFileFormat swiftsim_particle_index
+MaxConcurrentIO 10
+MinSnapshotIndex 0
+MaxSnapshotIndex 125
+
+[Particle Properties]
+#GroupLoadedFullParticle 1
+SnapshotHasIdBlock 1
+ParticleIdNeedHash 1
+SnapshotIdUnsigned 0
+SaveBoundParticleProperties 0
+SaveBoundParticleBindingEnergies 0
+SaveBoundParticlePotentialEnergies 0
+
+[Units]
+MassInMsunh 6.751e+09
+LengthInMpch 0.6751
+VelInKmS 1
+
+[Gravity tree]
+TreeAllocFactor 0.8
+TreeNodeOpenAngle 0.45
+TreeMinNumOfCells 10
+
+[Gravity softening]
+SofteningHalo 0.015625
+MaxPhysicalSofteningHalo 0.015625
+
+[Simulation Box]
+BoxSize 74.0631
+PeriodicBoundaryOn 1
+
+[Subhalo Unbinding]
+SubCoreSizeMin 20
+SubCoreSizeFactor 0
+BoundMassPrecision 0.995
+SourceSubRelaxFactor 3
+RefineMostBoundParticle 1
+BoundFractionCenterRefinement 0.1
+MaxSampleSizeOfPotentialEstimate 1000
+PotentialEstimateUpscaleMassesPerType 1
+DoNotSubsampleParticleTypes 5
+
+[Subhalo Tracking]
+MinNumPartOfSub 20
+MinNumTracerPartOfSub 20
+NumTracerHostFinding 10
+NumTracersForDescendants 10
+TracerParticleTypes 1
+MergeTrappedSubhalos 1
+MajorProgenitorMassRatio 0.8
+ReassignParticles 0
+NumNeighboursForReassignment 10

@@ -1,0 +1,23 @@
+# Data and run products are kept out of git: regenerate them, or fetch from Acacia.
+# These patterns are anchored under runs/ so they cannot match the top-level ics/ folder
+# (macOS is case-insensitive, so a bare 'ICs/' pattern would also ignore ics/).
+*.hdf5
+*.npz
+*.npy
+*.pk.vel
+runs/*/ICs/
+runs/*/snapshots/
+runs/*/hbt/
+runs/*/restart/
+logs/
+flags/
+.snakemake/
+swift_done
+
+# cosmokit spectra of snapshots are regenerated; keep the small IC spectra that document the ICs
+*.pk
+!results/ic_power_spectra/*.pk
+
+# python
+__pycache__/
+*.pyc

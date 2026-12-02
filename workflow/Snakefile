@@ -1,0 +1,135 @@
+# SWIFT -> HBT-HERONS -> prune workflow for the L50N512 test.
+#
+# SWIFT itself is run separately (submit_L50N512.sbatch). This workflow handles what happens to its
+# output as it appears:
+#   1. hbt_chunk:   run HBT-HERONS on `chunk_size` snapshots at a time, in order.
+#   2. prune_chunk: once a chunk has been analysed, delete the full snapshots that are not being kept.
+#                   FoF catalogues (fof_output_NNNN.hdf5) and the HBT catalogues are never touched.
+#
+# Because SWIFT is still writing while this runs, the set of chunks to process is worked out from the
+# files that exist when Snakemake starts. Run Snakemake again (run_snakemake.sbatch does this in a loop)
+# and it picks up the chunks that have become ready since. Chunks already done are skipped.
+
+import os
+import shutil
+from glob import glob
+
+configfile: "config.yaml"
+
+RUN    = config["run_dir"]
+SNAP   = os.path.join(RUN, config["snap_subdir"])
+HBT    = os.path.join(RUN, config["hbt_dir"])
+CHUNK  = config["chunk_size"]
+KEEP   = config["keep_every"]
+MAXIDX = config["max_index"]
+N_CHUNKS = MAXIDX // CHUNK + 1            # the last chunk may be shorter than CHUNK
+
+wildcard_constraints:
+    k = r"\d+"
+
+
+def chunk_range(k):
+    """Snapshot indices covered by chunk k (the final chunk is clipped at MAXIDX)."""
+    return list(range(k * CHUNK, min((k + 1) * CHUNK, MAXIDX + 1)))
+
+
+def snap_file(i):
+    """The virtual file SWIFT writes for snapshot i (it points at the per-rank subfiles)."""
+    return f"{SNAP}/{config['snap_base']}_{i:04d}/{config['snap_base']}_{i:04d}.hdf5"
+
+
+def chunk_ready(k):
+    """A chunk can be analysed once its last snapshot is certainly complete.
+
+    SWIFT writes snapshots one after another, so if snapshot (last + 1) exists then snapshot `last`
+    is complete. For the final chunk there is no later snapshot, so we wait for the flag the SWIFT
+    job creates when the run has finished.
+    """
+    last = chunk_range(k)[-1]
+    if last == MAXIDX:
+        return os.path.exists(snap_file(last)) and os.path.exists(os.path.join(RUN, config["swift_done_flag"]))
+    return os.path.exists(snap_file(last + 1))
+
+
+def keep_snapshot(i):
+    """True if the full snapshot i is to be kept."""
+    return i % KEEP == 0 or (config["keep_last"] and i == MAXIDX)
+
+
+READY = [k for k in range(N_CHUNKS) if chunk_ready(k)]
+
+
+rule all:
+    input:
+        expand("flags/prune_{k:03d}.done", k=READY)
+
+
+def previous_hbt_flag(wildcards):
+    """HBT builds on the catalogue of the previous output, so chunks must run in order."""
+    k = int(wildcards.k)
+    return [] if k == 0 else [f"flags/hbt_{k - 1:03d}.done"]
+
+
+rule hbt_chunk:
+    input:
+        previous_hbt_flag,
+    output:
+        flag = "flags/hbt_{k}.done",
+    params:
+        start = lambda w: chunk_range(int(w.k))[0],
+        end   = lambda w: chunk_range(int(w.k))[-1],
+        # catalogues for this chunk, removed first so that a re-run starts clean
+        stale = lambda w: " ".join(f"{HBT}/{i:03d}" for i in chunk_range(int(w.k))),
+        script = config["hbt_script"],
+        nodes  = config["hbt_nodes"],
+        time   = config["hbt_time"],
+    log:
+        "logs/hbt_{k}.log"
+    shell:
+        r"""
+        mkdir -p logs flags
+        # HBT-HERONS needs a clean slate from the start of the range onwards.
+        rm -rf {params.stale}
+        # Snakemake exports SLURM_MEM_PER_CPU into the rule's environment; inside an exclusive job that
+        # clashes with SLURM_MEM_PER_NODE and srun refuses to start, so it is removed for the submission.
+        # `|| true` stops a failed job from aborting the rule before sacct records what happened;
+        # the grep on the sacct record below is what decides success or failure.
+        JOBID=$(env -u SLURM_MEM_PER_CPU -u SLURM_MEM_PER_GPU -u SLURM_MEM_PER_NODE \
+                sbatch --parsable --wait --nodes={params.nodes} --time={params.time} \
+                --export=ALL,START={params.start},END={params.end} {params.script}) || true
+        # keep a run record for the job (elapsed time, memory, state)
+        sacct -j "$JOBID" --format=JobID,JobName,State,Elapsed,NNodes,MaxRSS,ExitCode > {log}
+        grep -q COMPLETED {log}
+        touch {output.flag}
+        """
+
+
+rule prune_chunk:
+    input:
+        "flags/hbt_{k}.done",
+    output:
+        flag = "flags/prune_{k}.done",
+    run:
+        k = int(wildcards.k)
+        dry = config["prune_dry_run"]
+        removed, kept = [], []
+        for i in chunk_range(k):
+            if keep_snapshot(i):
+                kept.append(i)
+                continue
+            # Safety checks: only delete a snapshot whose HBT catalogue and FoF catalogue exist.
+            cat = glob(f"{HBT}/{i:03d}/SubSnap_{i:03d}.*.hdf5")
+            fof = os.path.join(RUN, f"{config['fof_base']}_{i:04d}.hdf5")
+            if not cat or not os.path.exists(fof):
+                raise RuntimeError(f"refusing to delete snapshot {i}: missing HBT catalogue or FoF file")
+            d = os.path.dirname(snap_file(i))
+            if os.path.isdir(d):
+                if not dry:
+                    shutil.rmtree(d)
+                removed.append(i)
+        verb = "would remove" if dry else "removed"
+        print(f"chunk {k}: kept {kept}, {verb} {removed}")
+        if not dry:
+            open(output.flag, "w").write(f"kept {kept}\nremoved {removed}\n")
+        else:
+            open(output.flag, "w").write("dry run\n")

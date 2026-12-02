@@ -1,0 +1,26 @@
+# Settings for the SWIFT -> HBT-HERONS -> prune workflow (L50N512 test).
+# Everything the Snakefile needs to know lives here.
+
+run_dir:      /scratch/pawsey1164/cpower/L50_N512   # holds snapshots/, hbt/, fof_output_*.hdf5
+snap_subdir:  snapshots                             # Snapshots:subdir in the SWIFT parameter file
+snap_base:    snap                                  # Snapshots:basename
+fof_base:     fof_output                            # FOF:basename
+hbt_dir:      hbt                                   # SubhaloPath, relative to run_dir
+hbt_conf:     hbt_L50N512.conf
+hbt_script:   submit_hbt_chunk.sbatch               # sbatch script that runs HBT on a range of outputs
+
+max_index:    125      # last snapshot index (126 outputs, 0..125); must match MaxSnapshotIndex in the HBT config
+chunk_size:   5        # run HBT on this many snapshots at a time
+keep_every:   10       # keep a full snapshot when index % keep_every == 0 ...
+keep_last:    true     # ... and also keep the final snapshot (z=4)
+
+# Created by the SWIFT job once the whole run (a = a_end) has finished. The last chunk needs it,
+# because nothing is written after the final snapshot to show that it is complete.
+swift_done_flag: swift_done
+
+# Set to true to list what would be deleted without deleting anything.
+prune_dry_run: false
+
+# Slurm settings passed to the HBT sbatch script (see that script for the layout).
+hbt_nodes: 1
+hbt_time:  "01:00:00"
