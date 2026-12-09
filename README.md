@@ -43,7 +43,7 @@ The YAML has six parts:
 
 - `run`: the name, the scratch directory (the run goes in `<scratch_dir>/<name>/`), the Slurm account and the partition.
 - `executables` and `modules`: where each program lives and which modules each step loads. An executable you leave out is written as `UNSET_<name>`, and the script that needs it stops with a clear message; `setup_run.py` lists the ones that are missing.
-- `simulation`: box size in Mpc/h, particles per dimension, start and end redshift, seed, cosmology (h, Omega_m, Omega_b, sigma_8, n_s), softening fraction, mesh factor and the minimum FoF group size.
+- `simulation`: box size in Mpc/h, particles per dimension, start and end redshift, seed, cosmology (h, Omega_m, Omega_b, sigma_8, n_s), softening fraction, mesh factor, the minimum FoF group size and whether SWIFT uses METIS rather than ParMETIS for its domain decomposition.
 - `snapshots`: the first output redshift, the cadence, how many full snapshots to keep, and how many outputs HBT-HERONS handles per job.
 - `resources`: nodes, ranks, threads and wall time for each step. Only the node counts for the initial conditions and SWIFT are required.
 - `workflow` and `archive`: whether the first pruning pass is a dry run, the number of tree files, and the Acacia copy.

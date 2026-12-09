@@ -29,6 +29,11 @@ TimeIntegration:
 Scheduler:
   max_top_level_cells: @MAX_TOP_LEVEL_CELLS@
 
+# Domain decomposition. usemetis: 1 uses the METIS interface instead of ParMETIS. ParMETIS stopped with
+# "The sum of tpwgts for constraint #0 is not 1.0" on a 2-rank test (the 512^3 run, on 4 ranks, ran with 0).
+DomainDecomposition:
+  usemetis: @USEMETIS@
+
 # Snapshots at the times in output_list.txt (@N_OUTPUTS@ outputs, z=@Z_FIRST@ -> @Z_END@).
 # FoF is run at every snapshot and the group IDs are written into it,
 # which is what HBT-Herons reads. Output is distributed (one file per rank).

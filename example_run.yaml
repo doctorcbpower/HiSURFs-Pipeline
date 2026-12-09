@@ -38,6 +38,7 @@ simulation:
   softening_fraction: 0.04  # of the mean particle spacing, comoving throughout (1/25)
   mesh_factor: 2            # gravity mesh = mesh_factor x n_particles per side (the 2048^3 draft used 1)
   fof_min_group_size: 20    # also the minimum subhalo size in HBT-HERONS
+  use_metis: true           # SWIFT DomainDecomposition:usemetis; ParMETIS failed on a 2-rank test (false uses ParMETIS)
   # max_top_level_cells: 32
   # restart_delta_hours: 6
 

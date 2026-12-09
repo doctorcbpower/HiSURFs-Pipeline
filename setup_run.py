@@ -135,6 +135,7 @@ def build_values(cfg, scratch_override=None):
         "SOFT_FRACTION": g(frac), "SOFT_MPC": g(soft), "SPACING_MPC": g(spacing, 5),
         "MESH_FACTOR": str(mesh_factor), "MESH_SIDE": str(n * mesh_factor),
         "MIN_GROUP_SIZE": str(int(get(cfg, "simulation", "fof_min_group_size", default=20))),
+        "USEMETIS": "1" if get(cfg, "simulation", "use_metis", default=True) else "0",
         "MAX_TOP_LEVEL_CELLS": str(int(get(cfg, "simulation", "max_top_level_cells", default=32))),
         # snapshots
         "N_OUTPUTS": str(n_out), "MAX_INDEX": str(n_out - 1), "MAX_INDEX4": f"{n_out - 1:04d}",
