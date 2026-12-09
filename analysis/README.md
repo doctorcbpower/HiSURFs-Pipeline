@@ -13,7 +13,7 @@ The `.pk` files are cosmokit measurements of the z=4 snapshots (https://github.c
 
 ## Order
 
-1. `data_prep/hbt125_dump.py` reads the HBT-HERONS subhalo catalogues for output 125 and writes `hbt_compare/hbt125.npz`. It needs only numpy and h5py, so it can run where the catalogues are.
+1. The HBT-HERONS catalogues are read directly by the figure scripts through AnalysisTools (`analysistools.haloio_swifthbt.read_swifthbt`; install it with `pip install -e .` from the AnalysisTools repository). Set `HISURFS_DATA` to the folder containing `<run>/hbt/125/`.
 2. `data_prep/proj.py` streams the z=4 snapshots in chunks and writes the 1024 x 1024 projected particle counts used for the maps. The N512 snapshot is 8 GB; the script never holds more than a few million particles at once.
 3. The figure scripts, which need numpy, scipy, h5py and matplotlib, plus astropy and hmf for figure 1 and camb for figure 4:
 
@@ -27,7 +27,7 @@ The `.pk` files are cosmokit measurements of the z=4 snapshots (https://github.c
 
 Plots for a single run go in `runs/<box>/figures/`; plots that compare two runs go in `runs/comparison_<A>_<B>/figures/`.
 
-`common.py` holds the loaders and constants shared by the figure scripts: units, softening lengths, particle masses and the host-total mass calculation.
+`common.py` holds the run constants (softening lengths, particle masses) and a thin adapter that calls the AnalysisTools reader and adds the per-subhalo host-total mass and satellite count.
 
 ## Choices worth knowing about
 
