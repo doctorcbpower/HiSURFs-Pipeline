@@ -35,7 +35,13 @@ set -u
 [ -f "$PARAMS" ] || { echo "parameter file not found: $PARAMS" >&2; exit 1; }
 [ -f redshift_list.txt ] || { echo "redshift_list.txt not found" >&2; exit 1; }
 
-unset SLURM_MEM_PER_CPU SLURM_MEM_PER_GPU || true
-echo "build_trees: ${SLURM_NTASKS} ranks, started $(date)"
-srun -n "$SLURM_NTASKS" "$EXEC" "$PARAMS"
+# srun refuses to start if the job environment carries conflicting settings. Two known cases on Setonix:
+#  - SLURM_MEM_PER_CPU/GPU set alongside SLURM_MEM_PER_NODE (exclusive job);
+#  - SLURM_CPUS_PER_TASK != SLURM_TRES_PER_TASK (e.g. cpus-per-task=16 vs cpu=1), which happens when the
+#    job was submitted from a shell that already had one of them set, or the #SBATCH line was edited.
+# Drop the TRES variable and pass the CPUs per task to srun explicitly, so one value wins.
+unset SLURM_MEM_PER_CPU SLURM_MEM_PER_GPU SLURM_TRES_PER_TASK || true
+CPT="${SLURM_CPUS_PER_TASK:-1}"
+echo "build_trees: ${SLURM_NTASKS} ranks x ${CPT} cpu(s), started $(date)"
+srun --cpu-bind=cores -n "$SLURM_NTASKS" -c "$CPT" "$EXEC" "$PARAMS"
 echo "finished $(date)"

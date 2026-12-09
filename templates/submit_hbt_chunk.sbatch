@@ -34,7 +34,7 @@ export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
 [ -f "$CONF" ] || { echo "config not found: $CONF" >&2; exit 1; }
 
 # srun fails if SLURM_MEM_PER_CPU/GPU are set alongside SLURM_MEM_PER_NODE (exclusive job).
-unset SLURM_MEM_PER_CPU SLURM_MEM_PER_GPU
+unset SLURM_MEM_PER_CPU SLURM_MEM_PER_GPU SLURM_TRES_PER_TASK
 
 echo "HBT-HERONS outputs ${START}..${END}: ${SLURM_NTASKS} ranks x ${OMP_NUM_THREADS} threads, started $(date)"
 srun --cpu-bind=cores -n "$SLURM_NTASKS" -c "$SLURM_CPUS_PER_TASK" "$EXEC" "$CONF" "$START" "$END"

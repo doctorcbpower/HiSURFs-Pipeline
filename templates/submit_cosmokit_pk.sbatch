@@ -71,7 +71,7 @@ set -u
 export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"   # FFTW and the deposition loops use OpenMP
 export OMP_PLACES=cores
 export OMP_PROC_BIND=close
-unset SLURM_MEM_PER_CPU SLURM_MEM_PER_GPU || true
+unset SLURM_MEM_PER_CPU SLURM_MEM_PER_GPU SLURM_TRES_PER_TASK || true
 
 BOX_FLAG=""
 [ -n "$BOXSIZE" ] && BOX_FLAG="--box $BOXSIZE"
