@@ -4,9 +4,14 @@ Initial conditions, SWIFT runs, HBT-HERONS merger trees and analysis for the Hi-
 
 ## Status
 
+All four boxes have now been run, at 128^3, 512^3, 1024^3 and 2048^3 particles.
+
 - L50_N128 (128^3): finished. A quick test of the whole chain.
-- L50_N512 (512^3): finished. Used to validate the pipeline, including the Snakemake workflow, before committing to 2048^3. Compared with L50_N128 in `docs/convergence_N128_N512.md`.
-- L50_N2048 (2048^3): not yet run. Draft configuration and submission scripts are in `runs/L50_N2048/`.
+- L50_N512 (512^3): finished. Used to validate the pipeline, including the Snakemake workflow, before committing to the larger boxes. Compared with L50_N128 in `docs/convergence_N128_N512.md`.
+- L50_N1024 (1024^3): finished. Run records are TODO: there is no `runs/L50_N1024/` folder in the repository yet.
+- L50_N2048 (2048^3): finished. The target run for the Shark merger trees. The `RUN.md` and configuration in `runs/L50_N2048/` still describe the draft setup and need updating to what was run.
+
+Only L50_N128 and L50_N512 have been analysed so far (`analysis/`, `docs/`).
 
 ## What the pipeline does
 
@@ -16,7 +21,7 @@ The initial conditions are made with monofonIC (`ics/`). SWIFT then evolves them
 
 ```
 ics/            monofonIC configuration(s) used to make the initial conditions
-runs/           one folder per run: SWIFT and HBT configuration, submission scripts, RUN.md
+runs/           one folder per run: SWIFT and HBT configuration, submission scripts, RUN.md (L50_N1024 still to be added)
 workflow/       Snakemake workflow (HBT in chunks, then pruning) and its Slurm scripts
 workflow/tools/ archive-to-Acacia and performance-report scripts
 analysis/       scripts that make the comparison figures; analysis/README.md explains the order
@@ -39,7 +44,7 @@ Analysis: set `HISURFS_DATA` to the folder that holds `N128/` and `N512/` and fo
 ## Where the data are
 
 - Local copies of the z=4 snapshot, FoF catalogue and HBT catalogues for L50_N128 and L50_N512 were used for the comparison.
-- Acacia location: TODO (bucket and path to be added once the transfers are verified).
+- Acacia location for all four boxes: TODO (bucket and path to be added once the transfers are verified).
 
 ## Conventions
 
@@ -47,11 +52,11 @@ Masses are in M_sun/h and lengths in Mpc/h unless a label says otherwise. Positi
 
 ## Open items
 
+- Add `runs/L50_N1024/`, and update `runs/L50_N2048/` with the configuration, software, cost and results of the runs as they were made.
+- Record which SWIFT build each box used (the records differ; see `docs/HOWTO.md`).
+- Archive the retained snapshots and catalogues of all four boxes to Acacia, and fill in the location above.
 - Compare HBT run in chunks of five outputs against one continuous run for outputs 0 to 9.
 - Check which snapshots of L50_N512 were left unpruned after the workflow reached its time limit.
-- Rebuild SWIFT with jemalloc before the 2048^3 run (the current build has none).
-- Test a larger `dt_max` on a smaller box before using it at 2048^3 (the 513 full steps dominate the cost).
-- Resolve the monofonIC problem with generating the 2048^3 initial conditions.
 - Check the `Omega_L` value in the monofonIC configuration (see `ics/README.md`).
 
 ## Licence
