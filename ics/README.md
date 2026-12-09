@@ -12,7 +12,7 @@ The initial conditions are generated with monofonIC, installed on Setonix in `~/
 - Cosmology: Omega_m = 0.3121, Omega_b = 0.0491, H0 = 67.51, n_s = 0.9653, sigma_8 = 0.815.
 - Output in the SWIFT HDF5 format with 64-bit IDs, written with 8 threads.
 
-Because the load is a lattice, the initial density field has no Poisson noise. The power spectra of the L50_N128 and L50_N512 initial conditions, measured with cosmokit, are in `runs/comparison_N128_N512/ic_power_spectra/`. Those two files were measured with the shot-noise subtraction switched on, which is wrong for a lattice load: most of their bins are negative. Adding back the subtracted term, box volume divided by the particle number, gives the unsubtracted spectrum, and that agrees with linear theory from CAMB at z=99 (`analysis/exploratory/pk.py`, figure `runs/comparison_N128_N512/exploratory/ic_pk_check.png`). Re-measure without the subtraction if these files are used again.
+Because the load is a lattice, the initial density field has no Poisson noise. The power spectrum of the L50_N512 initial conditions, measured with cosmokit, is in `runs/comparison_N512_N2048/ic_power_spectra/`. That file was measured with the shot-noise subtraction switched on, which is wrong for a lattice load: most of its bins are negative. Adding back the subtracted term, box volume divided by the particle number, gives the unsubtracted spectrum, which agrees with linear theory from CAMB at z=99. Re-measure without the subtraction if this file is used again.
 
 ## Things to check
 

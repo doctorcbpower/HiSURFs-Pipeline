@@ -5,7 +5,7 @@ A 512^3 dark-matter-only run of the 50 Mpc/h box, at 1/64 of the particle number
 ## Setup
 
 - Box 50 Mpc/h (74.0631 Mpc), 512^3 particles, particle mass 8.07e7 M_sun/h.
-- SURFS cosmology as for L50_N128. Initial conditions from monofonIC (`ics/monofonIC_L50_N512.conf`, seed 12345; the L50_N128 haloes coincide in position with these, so that box shares the large-scale phases), read from `/scratch/pawsey1164/cpower/L50_N2048/ICs/L50_N512_swift.hdf5`.
+- SURFS (Planck 2016) cosmology. Initial conditions from monofonIC (`ics/monofonIC_L50_N512.conf`, seed 12345), read from `/scratch/pawsey1164/cpower/L50_N2048/ICs/L50_N512_swift.hdf5`.
 - 126 outputs from z=30 to z=4 (`output_list.txt`, made by `swift/make_output_list.py`: 10 Myr spacing to z=6, then 15 Myr), FoF at every output.
 - Gravity: comoving Plummer softening 0.0057861 Mpc (0.003906 Mpc/h, 1/25 of the mean particle spacing), kept comoving throughout; distributed particle-mesh grid of 1024; `eta=0.025`, `theta_cr=0.7`, `dt_max=1e-2`.
 - Restart files every 6 hours; run stops cleanly after 23 hours so that it can be continued.
@@ -14,7 +14,7 @@ The parameters SWIFT recorded are in `swift_parameters_as_run.txt`, which is the
 
 ## Software
 
-As for L50_N128: SWIFT 2026.04 (v2026.04-240-gaeb96379), GCC 14.3.0, Cray MPICH 9.1.0.794, parallel HDF5 1.14.3, no jemalloc. HBT-HERONS 1.16.1; its configuration is `hbt_L50N512.conf`, and the chunk size and snapshot-keeping rules are in `workflow/config.yaml`.
+SWIFT 2026.04 (v2026.04-240-gaeb96379), GCC 14.3.0, Cray MPICH 9.1.0.794, parallel HDF5 1.14.3, no jemalloc. HBT-HERONS 1.16.1; its configuration is `hbt_L50N512.conf`, and the chunk size and snapshot-keeping rules are in `workflow/config.yaml`.
 
 ## Cost
 
@@ -35,7 +35,7 @@ The workflow reached its time limit before pruning had caught up, leaving severa
 
 ## Results
 
-At z=4 there are 187,296 FoF groups, the largest with 2.90e12 M_sun/h. HBT-HERONS finds 172,989 centrals and 33,137 satellites with at least 20 bound particles, and its first resolved central appears at z of about 18. The full comparison with L50_N128 is in `runs/comparison_N128_N512/README.md`.
+At z=4 there are 187,296 FoF groups, the largest with 2.90e12 M_sun/h. HBT-HERONS finds 172,989 centrals and 33,137 satellites with at least 20 bound particles, and its first resolved central appears at z of about 18.
 
 ## Open
 

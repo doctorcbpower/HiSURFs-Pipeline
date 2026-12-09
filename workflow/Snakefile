@@ -5,6 +5,8 @@
 #   1. hbt_chunk:   run HBT-HERONS on `chunk_size` snapshots at a time, in order.
 #   2. prune_chunk: once a chunk has been analysed, delete the full snapshots that are not being kept.
 #                   FoF catalogues (fof_output_NNNN.hdf5) and the HBT catalogues are never touched.
+#   3. archive:     optional (archive.enabled in config.yaml). Once every chunk has been analysed and
+#                   pruned, copy the keep-list to Acacia with rclone and check it, via tools/archive_and_clean.py.
 #
 # Because SWIFT is still writing while this runs, the set of chunks to process is worked out from the
 # files that exist when Snakemake starts. Run Snakemake again (run_snakemake.sbatch does this in a loop)
@@ -58,10 +60,20 @@ def keep_snapshot(i):
 
 READY = [k for k in range(N_CHUNKS) if chunk_ready(k)]
 
+# Archiving to Acacia (off unless archive.enabled). It only becomes a target once every chunk is ready,
+# i.e. the run has finished. Unless archive.execute is true it is a dry run, which writes a different flag
+# so that a later real run is not skipped.
+ARC     = config.get("archive", {})
+ARC_ON  = ARC.get("enabled", False)
+ARC_EXE = ARC.get("execute", False)
+ARC_FLAG = "flags/archive.done" if ARC_EXE else "flags/archive_dryrun.done"
+RUN_FINISHED = len(READY) == N_CHUNKS
+
 
 rule all:
     input:
-        expand("flags/prune_{k:03d}.done", k=READY)
+        expand("flags/prune_{k:03d}.done", k=READY),
+        [ARC_FLAG] if (ARC_ON and RUN_FINISHED) else [],
 
 
 def previous_hbt_flag(wildcards):
@@ -133,3 +145,26 @@ rule prune_chunk:
             open(output.flag, "w").write(f"kept {kept}\nremoved {removed}\n")
         else:
             open(output.flag, "w").write("dry run\n")
+
+
+rule archive:
+    """Copy the keep-list (FoF, HBT, kept snapshots, logs, parameter files) to Acacia and verify it."""
+    input:
+        expand("flags/prune_{k:03d}.done", k=range(N_CHUNKS)),
+    output:
+        flag = ARC_FLAG,
+    params:
+        tool    = os.path.join(workflow.basedir, "tools", "archive_and_clean.py"),
+        remote  = ARC.get("remote", ""),
+        execute = "--execute" if ARC_EXE else "",
+    log:
+        "logs/archive.log"
+    shell:
+        r"""
+        mkdir -p logs flags
+        # the tool verifies every product exists before it copies, and rclone check follows the copy;
+        # a non-zero exit from either stops the rule, so the flag is only written after a verified copy
+        python {params.tool} --run-dir {RUN} --remote {params.remote} --max-index {MAXIDX} \
+            --keep-every {KEEP} {params.execute} > {log} 2>&1
+        touch {output.flag}
+        """

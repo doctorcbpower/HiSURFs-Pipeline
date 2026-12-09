@@ -15,17 +15,15 @@ Data are not in git (see `.gitignore`); they live on scratch and, once archived,
 
 The runs so far are a dark-matter-only, 50 Mpc/h box with SURFS (Planck 2016) cosmology and fine snapshot spacing from z=30 to z=4, built to provide merger trees for the Shark high-redshift paper (Lagos et al. 2026).
 
-- `L50_N128` (128^3): a quick test of the whole chain.
 - `L50_N512` (512^3): used to validate the pipeline, including the Snakemake workflow, before the larger boxes.
 - `L50_N1024` (1024^3): run; no folder yet (TODO).
 - `L50_N2048` (2048^3): the target run. The `RUN.md` and configuration here still describe the draft setup and need updating to what was run.
 
 Plots and write-ups that involve two runs are kept apart from the per-run folders:
 
-- `comparison_N128_N512/`: mass functions, power spectra, matched halo properties and projections at z=4, and the initial-condition spectra. Its `README.md` is the written-up comparison.
-- `comparison_N512_N2048/`: initial-condition power spectra and velocity spectra (`figures/`).
+- `comparison_N512_N2048/`: initial-condition power spectra (`ic_power_spectra/`) and the spectra and velocity-spectra figures (`figures/`).
 
-Only L50_N128 and L50_N512 have been analysed in full so far.
+Only L50_N512 has been analysed in full so far.
 
 ## Adding a run
 

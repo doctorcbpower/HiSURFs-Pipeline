@@ -1,5 +1,5 @@
 #!/bin/bash
-# Driver: keeps running Snakemake until every chunk has been analysed and pruned.
+# Driver: keeps running Snakemake until every chunk has been analysed and pruned (and archived, if archive.enabled).
 # It uses one core and mostly sleeps; the real work is done by the sbatch jobs
 # that the Snakefile submits.
 #
@@ -34,6 +34,9 @@ POLL=600   # seconds between passes while waiting for SWIFT to write more snapsh
 # Number of the last chunk, read from the same config the Snakefile uses.
 LAST=$(python -c "import yaml; c=yaml.safe_load(open('config.yaml')); print(c['max_index'] // c['chunk_size'])")
 FINAL_FLAG=$(printf "flags/prune_%03d.done" "$LAST")
+# With archiving on, the run is only finished once the archive flag exists (a dry run writes its own flag).
+ARCHIVE_FLAG=$(python -c "import yaml; c=yaml.safe_load(open('config.yaml')).get('archive',{}); print(('flags/archive.done' if c.get('execute') else 'flags/archive_dryrun.done') if c.get('enabled') else '')")
+[ -n "$ARCHIVE_FLAG" ] && FINAL_FLAG="$ARCHIVE_FLAG"
 
 while [ ! -e "$FINAL_FLAG" ]; do
   # One pass: do whatever is ready now. --rerun-incomplete cleans up after an interrupted job.

@@ -38,7 +38,7 @@ def main():
     base = "/Users/00075868/Currentwork/SWIFT"
     ap.add_argument("--n2048", default=f"{base}/N2048/L50_N2048_swift.pk")
     ap.add_argument("--n512", default=f"{base}/N2048/L50_N512_swift.pk.pk")
-    ap.add_argument("--old512", default="/Users/00075868/MyCodes/HiSURFs_Pipeline/runs/comparison_N128_N512/ic_power_spectra/L50_N512_swift.pk")
+    ap.add_argument("--old512", default="/Users/00075868/MyCodes/HiSURFs_Pipeline/runs/comparison_N512_N2048/ic_power_spectra/L50_N512_swift.pk")
     ap.add_argument("--lin", default=None, help="optional linear theory: k [1/Mpc], P [Mpc^3] at z=99")
     ap.add_argument("-o", "--output", default="fig6_ic_spectra_N512_N2048.png")
     a = ap.parse_args()

@@ -50,7 +50,7 @@ Replace `<box>` with the run name (for example `L50_N512`) and `$RUN` with its d
    sbatch --export=ALL,INPUT=<snapshot.hdf5>,NMESH=<mesh> <repo>/spectra/submit_cosmokit_pk.sbatch
    ```
 
-9. Archive to Acacia. Read the dry run, then add `--execute`.
+9. Archive to Acacia. The Snakemake driver can do this itself once the last chunk has been pruned: set `archive.enabled`, `archive.remote` and (after reading the dry-run log, `workflow/logs/archive.log`) `archive.execute: true` in `workflow/config.yaml`. It verifies that every product exists, copies the keep-list with rclone and checks the copy. To do it by hand, read the dry run, then add `--execute`.
 
    ```bash
    python3 workflow/tools/archive_and_clean.py --run-dir $RUN --remote <rclone remote:path> --max-index <last output>

@@ -24,3 +24,11 @@ prune_dry_run: false
 # Slurm settings passed to the HBT sbatch script (see that script for the layout).
 hbt_nodes: 1
 hbt_time:  "01:00:00"
+
+# Copy the products to Acacia once the whole run has been analysed and pruned (tools/archive_and_clean.py).
+# Off by default. With enabled: true and execute: false it only prints the plan (a dry run, logs/archive.log);
+# set execute: true to really copy and verify with rclone. The remote is an rclone destination.
+archive:
+  enabled: false
+  remote:  "pawsey1164:TODO-bucket/L50_N512"   # TODO: the Acacia bucket/path
+  execute: false

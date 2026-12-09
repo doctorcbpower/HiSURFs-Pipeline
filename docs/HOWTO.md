@@ -75,7 +75,7 @@ After configuring, check `config.log` and the summary that `configure` prints, t
 
 The records for the existing builds disagree, and the build for the 2048^3 run needs settling:
 
-- The L50_N128 and L50_N512 `RUN.md` files record GCC 14.3.0, METIS 5.1.0, ParMETIS 4.0.3 and no jemalloc.
+- The L50_N512 `RUN.md` file records GCC 14.3.0, METIS 5.1.0, ParMETIS 4.0.3 and no jemalloc.
 - The banner of the run started on 3 December 2026 shows jemalloc set, an HDF5 under `gnu/12.3`, and empty `--with-gsl=`, `--with-parmetis=` and `--with-metis=`. Either that is a second build or those variables were empty at configure time.
 
 ## 4. Building HBT-HERONS
@@ -88,7 +88,7 @@ cmake -DHBT_DM_ONLY=On ../
 make -j 8
 ```
 
-The requirements are a C++ compiler with OpenMP, CMake 3.12 or newer, HDF5 and MPI. `HBT_DM_ONLY` is needed for these snapshots, `HBT_INT8` (default on) keeps 8-byte integers, and `HBT_REAL8` (default off) would double the memory for double precision. The record of the version used is HBT-HERONS 1.16.1; the commit is TODO in `runs/L50_N128/RUN.md`, so note it when you rebuild.
+The requirements are a C++ compiler with OpenMP, CMake 3.12 or newer, HDF5 and MPI. `HBT_DM_ONLY` is needed for these snapshots, `HBT_INT8` (default on) keeps 8-byte integers, and `HBT_REAL8` (default off) would double the memory for double precision. The record of the version used is HBT-HERONS 1.16.1; the commit is TODO in `runs/L50_N512/RUN.md`, so note it when you rebuild.
 
 The configuration for L50_N512 is `runs/L50_N512/hbt_L50N512.conf`. The settings that matter for SWIFT output:
 
@@ -212,7 +212,7 @@ python3 workflow/tools/perf_report.py timesteps timesteps.txt --output-list outp
 python3 workflow/tools/perf_report.py sacct <jobid> <jobid> ...
 ```
 
-`timesteps` reads SWIFT's `timesteps.txt` and plots the cost of each step against scale factor, the cumulative cost against redshift and the steps per snapshot interval. It prints the share of time spent in the slowest 1% of steps, which tests the cost estimate in `runs/L50_N512/RUN.md` before the 2048^3 run, and whether a larger `dt_max` would help. The column names are read from the header, which differs between SWIFT versions; if that fails the script accepts `--wall-col` and `--a-col`. `sacct` plots the peak memory per rank (MaxRSS) and elapsed time for each job step. The Snakefile already writes a `sacct` record for each HBT chunk to `logs/hbt_K.log`. TODO: HBT-HERONS timings (the N128 `RUN.md` lists these as TODO), which would need its own log format.
+`timesteps` reads SWIFT's `timesteps.txt` and plots the cost of each step against scale factor, the cumulative cost against redshift and the steps per snapshot interval. It prints the share of time spent in the slowest 1% of steps, which tests the cost estimate in `runs/L50_N512/RUN.md` before the 2048^3 run, and whether a larger `dt_max` would help. The column names are read from the header, which differs between SWIFT versions; if that fails the script accepts `--wall-col` and `--a-col`. `sacct` plots the peak memory per rank (MaxRSS) and elapsed time for each job step. The Snakefile already writes a `sacct` record for each HBT chunk to `logs/hbt_K.log`. TODO: HBT-HERONS timings, which would need its own log format.
 
 ## 10. Checks before the 2048^3 run
 

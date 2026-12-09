@@ -16,7 +16,7 @@ swift_done
 
 # cosmokit spectra of snapshots are regenerated; keep the small IC spectra that document the ICs
 *.pk
-!runs/comparison_N128_N512/ic_power_spectra/*.pk
+!runs/comparison_N512_N2048/ic_power_spectra/*.pk
 
 # python
 __pycache__/
