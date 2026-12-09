@@ -1,6 +1,7 @@
 #!/bin/bash
-# cosmokit power spectrum (and velocity spectra) of one SWIFT snapshot, on Setonix, CPU "work" partition.
-# DRAFT, not yet run: check the modules, the build and the node count before use.
+# cosmokit power spectrum (and velocity spectra) of one SWIFT snapshot of @RUN_NAME@ (@N_PART@^3), written by setup_run.py.
+# Submit from the spectra/ directory of the run: sbatch --export=ALL,INPUT=<snapshot.hdf5> submit_cosmokit_pk.sbatch
+# The cosmokit build has not been tested on Setonix yet: check the modules, the build and the node count before use.
 #
 # cosmokit is OpenMP within a node and MPI across nodes (x-slab decomposition, so the number of ranks
 # cannot exceed NMESH). Each rank reads its share of the particles in chunks and sends them to the slab
@@ -31,13 +32,13 @@
 # several grids plus FFT work space; check the peak memory with sacct and adjust.
 
 #SBATCH --job-name=cosmokit_pk
-#SBATCH --account=pawsey1164
-#SBATCH --partition=work
-#SBATCH --nodes=8
+#SBATCH --account=@ACCOUNT@
+#SBATCH --partition=@PARTITION@
+#SBATCH --nodes=@PK_NODES@
 #SBATCH --ntasks-per-node=2
 #SBATCH --cpus-per-task=64
 #SBATCH --exclusive
-#SBATCH --time=02:00:00
+#SBATCH --time=@PK_TIME@
 #SBATCH --output=logs/cosmokit_%j.out
 #SBATCH --error=logs/cosmokit_%j.err
 
@@ -46,9 +47,9 @@ cd "${SLURM_SUBMIT_DIR:-$PWD}"
 mkdir -p logs
 
 # ---- settings (override with --export=ALL,NAME=value) ------------------------------------------------------
-COSMOKIT="${COSMOKIT:-$HOME/software/cosmokit/build-mpi/cosmokit}"
+COSMOKIT="${COSMOKIT:-@COSMOKIT_EXEC@}"
 INPUT="${INPUT:?set INPUT to the snapshot file, e.g. --export=ALL,INPUT=/path/to/snapshot_0125.hdf5}"
-NMESH="${NMESH:-2048}"          # FFT mesh per dimension; 2048 = one cell per particle spacing
+NMESH="${NMESH:-@PK_NMESH@}"          # FFT mesh per dimension; @N_PART@ = one cell per particle spacing
 PTYPE="${PTYPE:-1}"             # particle type: 1 = dark matter
 SCHEME="${SCHEME:-cic}"         # ngp | cic | tsc; the window is deconvolved by default
 NELL="${NELL:-1}"               # 1 = monopole only
@@ -65,7 +66,7 @@ BOXSIZE="${BOXSIZE:-}"          # empty = use Header/BoxSize
 
 # ---- environment: same modules as at build time ------------------------------------------------------------
 set +u   # the module system reads unset variables
-module load PrgEnv-gnu cray-fftw cray-hdf5-parallel   # CHECK: must match the build
+module load @MODULES_COSMOKIT@   # must match the build
 set -u
 export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"   # FFTW and the deposition loops use OpenMP
 export OMP_PLACES=cores

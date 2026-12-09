@@ -9,10 +9,12 @@ This step converts the HBT-HERONS catalogues into the DHalo merger trees that th
 
 ## Parameters
 
-`params_trees.template.txt` has the settings for HBT input. Copy it to `runs/<box>/`, replace the placeholders, and run
+`setup_run.py` writes `params_trees.txt` (from `templates/params_trees.txt`, with the box size, cosmology and last output filled in) and `submit_trees.sbatch` into the run directory. The script runs
 
 ```bash
-srun <path to>/build_trees params_trees.txt     # TODO: confirm the command line
+srun -n <ranks> <path to>/build_trees params_trees.txt     # TODO: confirm the command line and the parallel layout
 ```
+
+from the run directory, because the paths in the parameter file are relative to it.
 
 With HBT input the settings that belong to `find_descendants` do nothing, and the particle-tracing settings matter only if orphan particles are wanted. The build instructions are in `docs/HOWTO.md`, section 5.

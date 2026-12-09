@@ -9,7 +9,7 @@ This step builds subhalo catalogues, and the tracking information the merger tre
 
 ## Running it
 
-In normal use it is run by the Snakemake workflow (`workflow/`), five outputs at a time, while SWIFT is still writing. The chunk script is `workflow/submit_hbt_chunk.sbatch`, which runs
+In normal use it is run by the Snakemake workflow (`workflow/`), five outputs at a time, while SWIFT is still writing. The chunk script is `submit_hbt_chunk.sbatch` (template in `templates/`, written into the run's `workflow/` by `setup_run.py`), which runs
 
 ```bash
 srun --cpu-bind=cores -n 2 -c 64 HBT <config> <start> <end>
@@ -19,7 +19,7 @@ on one node, with 2 MPI ranks and 64 OpenMP threads each. By hand, `runs/L50_N20
 
 ## Configuration
 
-`hbt_template.conf` is the configuration for a DM-only SWIFT run with distributed output. Copy it to `runs/<box>/`, replace `<RUN_DIR>`, and set `MaxSnapshotIndex` to the number of outputs minus one. The same value is `max_index` in `workflow/config.yaml`.
+`templates/hbt.conf` is the configuration for a DM-only SWIFT run with distributed output. `setup_run.py` fills in the run directory and sets `MaxSnapshotIndex` to the number of outputs minus one, the same value as `max_index` in `workflow/config.yaml`.
 
 ## Things to know
 

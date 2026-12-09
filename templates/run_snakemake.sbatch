@@ -10,8 +10,8 @@
 # It is safe to start it before SWIFT has produced anything: it waits for snapshots to appear.
 
 #SBATCH --job-name=snakemake_driver
-#SBATCH --account=pawsey1164
-#SBATCH --partition=work
+#SBATCH --account=@ACCOUNT@
+#SBATCH --partition=@PARTITION@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --time=24:00:00
@@ -22,12 +22,12 @@ set -uo pipefail
 # The flags/ directory and the relative paths in the Snakefile depend on the working directory, so it is
 # fixed here instead of relying on where sbatch was called from (two drivers started from different
 # directories end up with different flags/ and a Snakemake LockException).
-WORKDIR="${WORKDIR:-/scratch/pawsey1164/cpower/L50_N512/workflow}"   # CHECK: the run directory's workflow/ folder
+WORKDIR="${WORKDIR:-@RUN_DIR@/workflow}"
 cd "$WORKDIR"
 mkdir -p logs flags
 
-# Snakemake lives in this environment (CHECK: change if you installed it elsewhere).
-source "$HOME/software/myenv_3.11/bin/activate"
+# Python environment with Snakemake and PyYAML.
+source "@PYTHON_ENV@"
 
 POLL=600   # seconds between passes while waiting for SWIFT to write more snapshots
 

@@ -4,7 +4,7 @@ This step evolves the initial conditions with SWIFT, dark matter only, writing d
 
 ## Output times
 
-`make_output_list.py` writes `output_list.txt`: one header line (`# Redshift`) and 126 redshifts from z=30 to z=4, spaced uniformly in cosmic time (10 Myr to z=6, then 15 Myr), with the intervals before z=6 and z=4 shortened so that both are hit exactly.
+`setup_run.py` makes the output list itself, with the cadence set in the run YAML. `make_output_list.py` (the same code, runnable alone) writes `output_list.txt` and `redshift_list.txt`: one header line (`# Redshift`) and 126 redshifts from z=30 to z=4, spaced uniformly in cosmic time (10 Myr to z=6, then 15 Myr), with the intervals before z=6 and z=4 shortened so that both are hit exactly.
 
 ```bash
 python3 swift/make_output_list.py      # writes output_list.txt in the current directory
@@ -14,11 +14,11 @@ The lists for the four boxes are identical. The redshift list that the tree code
 
 ## Running
 
-Each box has its own parameter file and submission script in `runs/<box>/` (start from `runs/L50_N512/submit_L50N512.sbatch`). Run from the run directory on scratch, which must hold the parameter file, `ICs/` and `output_list.txt`.
+`setup_run.py` writes the parameter file and `submit_swift.sbatch` into the run directory (from `templates/swift.yml` and `templates/submit_swift.sbatch`). Run from the run directory on scratch, which must hold the parameter file, `ICs/` and `output_list.txt`.
 
 ```bash
-sbatch submit_L50N512.sbatch
-sbatch --dependency=afterany:<jobid> submit_L50N512.sbatch    # continue after a time-limited job
+sbatch submit_swift.sbatch
+sbatch --dependency=afterany:<jobid> submit_swift.sbatch    # continue after a time-limited job
 ```
 
 The script restarts from `restart/*.rst` if they exist. SWIFT stops cleanly before the wall time (`Restarts:max_run_time`) and the script creates `swift_done` when the run reaches `a_end`, which the workflow waits for.

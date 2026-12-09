@@ -1,16 +1,16 @@
-# build_trees parameters for HBT-HERONS input. Replace the <...> placeholders.
-basedir = <RUN_DIR>/
+# build_trees parameters for HBT-HERONS input, for @RUN_NAME@, written by setup_run.py.
+basedir = @RUN_DIR@/
 subhalo_catalogue_path = hbt/XXX/SubSnap_XXX
 subhalo_ids_path       = hbt/XXX/SubSnap_XXX
 subhalo_format = HBT
 ifirst = 0
-ilast  = <LAST_OUTPUT_INDEX>
+ilast  = @MAX_INDEX@
 snapnum_file = none
-lbox = <BOX_MPC_H>
-omega0 = 0.3121
-lambda0 = 0.6879
-h0 = 0.6751
-omegab = 0.0491
+lbox = @BOX_SIZE@
+omega0 = @OMEGA_M@
+lambda0 = @OMEGA_L@
+h0 = @H@
+omegab = @OMEGA_B@
 descendants_format = none
 descendants_path   = none
 zfile = redshift_list.txt
@@ -20,5 +20,5 @@ remerge = .true.
 interpolate = .true.
 separate_branches = .true.
 treedir = ./trees/
-ntreefile = 64
+ntreefile = @NTREEFILE@
 tree_basename = tree

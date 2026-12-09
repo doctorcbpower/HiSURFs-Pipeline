@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Set up a Hi-SURFS-type run on scratch from one YAML file.
+
+    python3 setup_run.py my_run.yaml            # builds <scratch_dir>/<name>/ with every script and config
+    python3 setup_run.py my_run.yaml --dry-run  # lists what it would write and changes nothing
+    python3 setup_run.py my_run.yaml --force    # also overwrite files that already exist and differ
+
+The YAML holds the run parameters (box size, resolution, cosmology, snapshot cadence, resources) and the
+paths to the executables and to scratch; see example_run.yaml. Everything else is derived: the softening, the
+gravity mesh, the scale factors, the output list, the HBT-HERONS snapshot range, the Snakemake settings and
+the tree-code parameters, so that they cannot disagree with one another.
+
+The files are made from the templates in templates/ by replacing @NAME@ placeholders. Nothing is submitted.
+Existing files that differ are left alone (with a warning) unless --force is given, so that re-running this
+cannot change the configuration of a simulation that is already under way.
+
+Needs Python 3 and PyYAML only (the same environment that runs Snakemake).
+"""
+import argparse
+import math
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parent
+sys.path.insert(0, str(REPO / "swift"))
+from make_output_list import make_output_list          # noqa: E402  (same function the standalone script uses)
+
+RHO_CRIT = 2.775366e11          # critical density in Msun/h per (Mpc/h)^3
+UNSET = "UNSET_{}"              # what an executable that was not given is replaced by
+
+DEFAULT_MODULES = {
+    "swift":    "PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8",
+    "hbt":      "PrgEnv-gnu cray-hdf5-parallel",
+    "cosmokit": "PrgEnv-gnu cray-fftw cray-hdf5-parallel",
+    "monofonic": "PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8",
+    "trees":    "PrgEnv-gnu cray-hdf5-parallel",
+}
+
+
+# ---- reading and checking the configuration ---------------------------------------------------------------
+
+def need(d, *keys):
+    """d[k1][k2]... or a readable error naming the missing key."""
+    cur, path = d, []
+    for k in keys:
+        path.append(k)
+        if not isinstance(cur, dict) or k not in cur or cur[k] is None:
+            sys.exit(f"error: the config needs '{'.'.join(path)}'")
+        cur = cur[k]
+    return cur
+
+
+def get(d, *keys, default=None):
+    cur = d
+    for k in keys:
+        if not isinstance(cur, dict) or cur.get(k) is None:
+            return default
+        cur = cur[k]
+    return cur
+
+
+def hours(walltime):
+    """Slurm wall time (H:MM:SS or D-H:MM:SS) in hours."""
+    days, _, rest = walltime.partition("-") if "-" in walltime else ("0", "", walltime)
+    parts = [float(x) for x in rest.split(":")]
+    while len(parts) < 3:
+        parts.insert(0, 0.0)
+    return float(days) * 24 + parts[0] + parts[1] / 60 + parts[2] / 3600
+
+
+def g(x, digits=7):
+    return f"{x:.{digits}g}"
+
+
+def build_values(cfg, scratch_override=None):
+    """All placeholder values, derived from the config."""
+    name = need(cfg, "run", "name")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", str(name)):
+        sys.exit("error: run.name may only contain letters, digits, '_', '.' and '-'")
+    scratch = Path(os.path.expandvars(os.path.expanduser(scratch_override or need(cfg, "run", "scratch_dir"))))
+    run_dir = scratch / name
+
+    box = float(need(cfg, "simulation", "box_size"))
+    n = int(need(cfg, "simulation", "n_particles"))
+    h = float(need(cfg, "simulation", "cosmology", "h"))
+    om = float(need(cfg, "simulation", "cosmology", "omega_m"))
+    ob = float(need(cfg, "simulation", "cosmology", "omega_b"))
+    sigma8 = float(need(cfg, "simulation", "cosmology", "sigma_8"))
+    ns = float(need(cfg, "simulation", "cosmology", "n_s"))
+    ol = 1.0 - om                                         # flat
+    if not 0 < ob < om < 1:
+        sys.exit("error: need 0 < omega_b < omega_m < 1")
+
+    z_start = float(get(cfg, "simulation", "z_start", default=99.0))
+    z_end = float(get(cfg, "simulation", "z_end", default=4.0))
+    z_first = float(get(cfg, "snapshots", "z_first", default=30.0))
+    segments = [(float(z), float(dt)) for z, dt in
+                get(cfg, "snapshots", "segments", default=[[6, 10], [z_end, 15]])]
+    if abs(segments[-1][0] - z_end) > 1e-9:
+        sys.exit(f"error: the last snapshots.segments entry must end at z_end={z_end:g}, not {segments[-1][0]:g}")
+    if not z_start > z_first > z_end:
+        sys.exit("error: need z_start > snapshots.z_first > z_end")
+
+    z_list = make_output_list(h, om, z_first, segments)
+    n_out = len(z_list)
+
+    frac = float(get(cfg, "simulation", "softening_fraction", default=0.04))
+    mesh_factor = int(get(cfg, "simulation", "mesh_factor", default=2))
+    spacing = box / n / h                                  # Mpc
+    soft = spacing * frac                                  # comoving, Mpc
+    m_part = om * RHO_CRIT * box ** 3 / n ** 3
+
+    res = lambda step, key, default=None: get(cfg, "resources", step, key, default=default)
+    swift_time = res("swift", "time", "24:00:00")
+    nmesh_pk = int(res("cosmokit", "nmesh", n))
+    exe = lambda key: os.path.expandvars(os.path.expanduser(str(get(cfg, "executables", key)))) \
+        if get(cfg, "executables", key) else UNSET.format(key)
+    mods = lambda key: get(cfg, "modules", key, default=DEFAULT_MODULES[key])
+    boolean = lambda v: "true" if v else "false"
+
+    vals = {
+        "RUN_NAME": name, "RUN_DIR": str(run_dir),
+        "ACCOUNT": need(cfg, "run", "account"), "PARTITION": get(cfg, "run", "partition", default="work"),
+        # simulation
+        "BOX_SIZE": g(box), "N_PART": str(n), "M_PART": g(m_part, 3),
+        "H": g(h), "H0": g(100 * h), "OMEGA_M": g(om), "OMEGA_B": g(ob), "OMEGA_CDM": g(om - ob),
+        "OMEGA_L": g(ol), "SIGMA_8": g(sigma8), "N_S": g(ns), "SEED": str(int(get(cfg, "simulation", "seed", default=12345))),
+        "Z_START": g(z_start), "Z_END": g(z_end), "Z_FIRST": g(z_first),
+        "A_BEGIN": g(1 / (1 + z_start)), "A_END": g(1 / (1 + z_end)),
+        "SOFT_FRACTION": g(frac), "SOFT_MPC": g(soft), "SPACING_MPC": g(spacing, 5),
+        "MESH_FACTOR": str(mesh_factor), "MESH_SIDE": str(n * mesh_factor),
+        "MIN_GROUP_SIZE": str(int(get(cfg, "simulation", "fof_min_group_size", default=20))),
+        "MAX_TOP_LEVEL_CELLS": str(int(get(cfg, "simulation", "max_top_level_cells", default=32))),
+        # snapshots
+        "N_OUTPUTS": str(n_out), "MAX_INDEX": str(n_out - 1), "MAX_INDEX4": f"{n_out - 1:04d}",
+        "KEEP_EVERY": str(int(get(cfg, "snapshots", "keep_every", default=10))),
+        "CHUNK_SIZE": str(int(get(cfg, "snapshots", "chunk_size", default=5))),
+        # SWIFT
+        "SWIFT_NODES": str(int(need(cfg, "resources", "swift", "nodes"))),
+        "SWIFT_RANKS_PER_NODE": str(int(res("swift", "ranks_per_node", 2))),
+        "SWIFT_THREADS": str(int(res("swift", "threads", 64))),
+        "SWIFT_TIME": swift_time,
+        "MAX_RUN_HOURS": g(max(hours(swift_time) - 1.0, 0.5)),
+        "RESTART_DELTA_HOURS": g(float(get(cfg, "simulation", "restart_delta_hours", default=6.0))),
+        "SWIFT_EXEC": exe("swift"),
+        "MODULES_SWIFT": mods("swift"),
+        "PARMETIS_LIB": exe("parmetis_lib"), "METIS_LIB": exe("metis_lib"),
+        # HBT-HERONS, workflow
+        "HBT_EXEC": exe("hbt"), "MODULES_HBT": mods("hbt"),
+        "HBT_NODES": str(int(res("hbt", "nodes", 1))), "HBT_TIME": res("hbt", "time", "01:00:00"),
+        "PRUNE_DRY_RUN": boolean(get(cfg, "workflow", "prune_dry_run", default=True)),
+        "PYTHON_ENV": exe("python_env"),
+        "ARCHIVE_ENABLED": boolean(get(cfg, "archive", "enabled", default=False)),
+        "ARCHIVE_REMOTE": get(cfg, "archive", "remote", default="TODO:bucket/" + name),
+        "ARCHIVE_EXECUTE": boolean(get(cfg, "archive", "execute", default=False)),
+        # trees
+        "BUILD_TREES_EXEC": exe("build_trees"), "MODULES_TREES": mods("trees"),
+        "NTREEFILE": str(int(get(cfg, "workflow", "ntreefile", default=64))),
+        "TREES_NODES": str(int(res("trees", "nodes", 1))),
+        "TREES_RANKS_PER_NODE": str(int(res("trees", "ranks_per_node", 8))),
+        "TREES_TIME": res("trees", "time", "04:00:00"),
+        # cosmokit
+        "COSMOKIT_EXEC": exe("cosmokit"), "MODULES_COSMOKIT": mods("cosmokit"),
+        "PK_NMESH": str(nmesh_pk), "PK_NODES": str(int(res("cosmokit", "nodes", 1 if nmesh_pk <= 1024 else 8))),
+        "PK_TIME": res("cosmokit", "time", "02:00:00"),
+        # monofonIC
+        "MONOFONIC_EXEC": exe("monofonic"), "MODULES_MONOFONIC": mods("monofonic"),
+        "IC_NODES": str(int(need(cfg, "resources", "ics", "nodes"))),
+        "IC_TIME": res("ics", "time", "04:00:00"), "IC_THREADS": str(int(res("ics", "threads", 64))),
+    }
+    return vals, z_list, run_dir
+
+
+# ---- writing files -----------------------------------------------------------------------------------------
+
+PLACEHOLDER = re.compile(r"@([A-Z][A-Z0-9_]*)@")
+
+
+def render(template, values):
+    text = (REPO / "templates" / template).read_text()
+    missing = sorted(set(PLACEHOLDER.findall(text)) - set(values))
+    if missing:
+        sys.exit(f"error: template {template} has placeholders with no value: {', '.join(missing)}")
+    return PLACEHOLDER.sub(lambda m: values[m.group(1)], text)
+
+
+class Writer:
+    def __init__(self, dry, force):
+        self.dry, self.force, self.skipped = dry, force, []
+
+    def write(self, path, text, executable=False):
+        path = Path(path)
+        if path.exists() and path.read_text() == text:
+            print(f"  same      {path}")
+            return
+        if path.exists() and not self.force:
+            print(f"  EXISTS    {path} (differs; left alone, use --force to overwrite)")
+            self.skipped.append(path)
+            return
+        print(f"  {'would write' if self.dry else 'write'}  {path}")
+        if not self.dry:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            if executable:
+                path.chmod(0o755)
+
+    def copy(self, src, dst):
+        self.write(dst, Path(src).read_text())
+
+    def mkdir(self, path):
+        if not self.dry:
+            Path(path).mkdir(parents=True, exist_ok=True)
+
+
+def steps_text(v, run_dir):
+    r = run_dir
+    return f"""# {v['RUN_NAME']}: steps
+
+Made by `setup_run.py` from `RUN_CONFIG.yaml`. {v['N_PART']}^3 particles in {v['BOX_SIZE']} Mpc/h,
+z = {v['Z_START']} to {v['Z_END']}, {v['N_OUTPUTS']} outputs (indices 0 to {v['MAX_INDEX']}).
+Anything marked UNSET_ below is an executable that was not in the config; set it, or edit the script.
+
+1. Initial conditions (monofonIC). Check `ICs/monofonIC.conf`, then
+
+       cd {r}/ICs && sbatch submit_monofonIC.sbatch
+
+   The file `ICs/{v['RUN_NAME']}_swift.hdf5` is what SWIFT reads.
+
+2. SWIFT, with inline FoF. Resubmit with a dependency if it outlasts the wall time; it restarts by itself.
+
+       cd {r} && sbatch submit_swift.sbatch
+       sbatch --dependency=afterany:<jobid> submit_swift.sbatch
+
+3. HBT-HERONS and pruning, started while SWIFT runs. Check `workflow/config.yaml`; with `prune_dry_run: true` nothing
+   is deleted. When the dry run lists only what you expect to lose, remove `workflow/flags/prune_*.done`, set it to
+   false and start the driver again.
+
+       cd {r}/workflow && snakemake -n && sbatch run_snakemake.sbatch
+
+4. Merger trees (the build_trees command line is still a TODO in the script).
+
+       cd {r} && sbatch submit_trees.sbatch
+
+5. Power spectra of a snapshot.
+
+       cd {r}/spectra && sbatch --export=ALL,INPUT={r}/snapshots/snap_NNNN/snap_NNNN.hdf5 submit_cosmokit_pk.sbatch
+
+6. Archive to Acacia (also done by the workflow when `archive.enabled` is true in `workflow/config.yaml`).
+
+       python3 {r}/workflow/tools/archive_and_clean.py --run-dir {r} --remote {v['ARCHIVE_REMOTE']} --max-index {v['MAX_INDEX']}
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("config", type=Path, help="run YAML (see example_run.yaml)")
+    ap.add_argument("--scratch-dir", help="override run.scratch_dir (for testing)")
+    ap.add_argument("--dry-run", action="store_true", help="list what would be written; write nothing")
+    ap.add_argument("--force", action="store_true", help="overwrite existing files that differ")
+    a = ap.parse_args()
+
+    cfg = yaml.safe_load(a.config.read_text())
+    v, z_list, run_dir = build_values(cfg, a.scratch_dir)
+    w = Writer(a.dry_run, a.force)
+
+    print(f"{'DRY RUN: ' if a.dry_run else ''}{v['RUN_NAME']} -> {run_dir}")
+    print(f"  {v['N_PART']}^3 in {v['BOX_SIZE']} Mpc/h, m_p = {v['M_PART']} Msun/h, softening {v['SOFT_MPC']} Mpc comoving, "
+          f"mesh {v['MESH_SIDE']}, {v['N_OUTPUTS']} outputs (z = {z_list[0]:.2f} -> {z_list[-1]:.2f})")
+
+    for d in ("", "logs", "ICs/logs", "workflow/logs", "spectra/logs"):
+        w.mkdir(run_dir / d)
+
+    name = v["RUN_NAME"]
+    w.write(run_dir / "RUN_CONFIG.yaml", a.config.read_text())
+    w.write(run_dir / "output_list.txt", "# Redshift\n" + "".join(f"{z:.6f}\n" for z in z_list))
+    w.write(run_dir / "redshift_list.txt", "".join(f"{i} {z:.6f}\n" for i, z in enumerate(z_list)))
+    w.write(run_dir / f"{name}.yml", render("swift.yml", v))
+    w.write(run_dir / "submit_swift.sbatch", render("submit_swift.sbatch", v), True)
+    w.write(run_dir / f"hbt_{name}.conf", render("hbt.conf", v))
+    w.write(run_dir / "params_trees.txt", render("params_trees.txt", v))
+    w.write(run_dir / "submit_trees.sbatch", render("submit_trees.sbatch", v), True)
+    w.write(run_dir / "ICs" / "monofonIC.conf", render("monofonIC.conf", v))
+    w.write(run_dir / "ICs" / "submit_monofonIC.sbatch", render("submit_monofonIC.sbatch", v), True)
+    w.write(run_dir / "spectra" / "submit_cosmokit_pk.sbatch", render("submit_cosmokit_pk.sbatch", v), True)
+
+    wf = run_dir / "workflow"
+    w.write(wf / "config.yaml", render("workflow_config.yaml", v))
+    w.write(wf / "run_snakemake.sbatch", render("run_snakemake.sbatch", v), True)
+    w.write(wf / "submit_hbt_chunk.sbatch", render("submit_hbt_chunk.sbatch", v), True)
+    w.copy(REPO / "workflow" / "Snakefile", wf / "Snakefile")
+    for tool in sorted((REPO / "workflow" / "tools").glob("*.py")):
+        w.copy(tool, wf / "tools" / tool.name)
+    w.write(run_dir / "STEPS.md", steps_text(v, run_dir))
+
+    unset = sorted({k for k in re.findall(r"UNSET_\w+", " ".join(v.values()))})
+    if unset:
+        print("\nnot set in the config (the scripts will stop with a clear message until they are):")
+        for u in unset:
+            print(f"  executables.{u[len('UNSET_'):]}")
+    if w.skipped:
+        print(f"\n{len(w.skipped)} existing file(s) differ from what this config gives and were left alone.")
+    print("\nNext: read STEPS.md in the run directory." if not a.dry_run else "\nDry run only: nothing was written.")
+
+
+if __name__ == "__main__":
+    main()

@@ -46,7 +46,7 @@ The submission scripts load the same modules, and every build must use them too,
 module load PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8
 ```
 
-SWIFT is also linked against METIS and ParMETIS, which are not in a module. The submission scripts add them to `LD_LIBRARY_PATH` explicitly (see `runs/L50_N512/submit_L50N512.sbatch`).
+SWIFT is also linked against METIS and ParMETIS, which are not in a module. The submission scripts add them to `LD_LIBRARY_PATH` explicitly (see `templates/submit_swift.sbatch`).
 
 ## 3. Building SWIFT
 
@@ -98,7 +98,7 @@ The configuration for L50_N512 is `runs/L50_N512/hbt_L50N512.conf`. The settings
 - `TracerParticleTypes 1`, `MinNumPartOfSub 20` and `MinNumTracerPartOfSub 20` for dark matter only.
 - `MinSnapshotIndex 0` and `MaxSnapshotIndex 125`, which must agree with `max_index` in `workflow/config.yaml`.
 
-HBT-HERONS is run as `HBT <config> <start> <end>`, with 2 MPI ranks per node and 64 OpenMP threads each (`workflow/submit_hbt_chunk.sbatch`). The ranks must not be pinned to fewer cores than there are threads. HBT builds each catalogue on the previous one, so outputs must be run in order, and when restarting from an earlier output the later catalogues must be deleted first, otherwise the tracks mix and the trees are invalid.
+HBT-HERONS is run as `HBT <config> <start> <end>`, with 2 MPI ranks per node and 64 OpenMP threads each (`templates/submit_hbt_chunk.sbatch`). The ranks must not be pinned to fewer cores than there are threads. HBT builds each catalogue on the previous one, so outputs must be run in order, and when restarting from an earlier output the later catalogues must be deleted first, otherwise the tracks mix and the trees are invalid.
 
 ## 5. Building dhalos_trees
 
@@ -172,7 +172,7 @@ source ~/software/myenv_3.11/bin/activate
 pip install snakemake pyyaml numpy matplotlib
 ```
 
-This workflow does not use Snakemake's Slurm executor. The Snakefile submits each HBT chunk with `sbatch --wait` and records it with `sacct`, and `workflow/run_snakemake.sbatch` is a one-core driver that loops, running whatever is ready and sleeping while SWIFT writes more. The design is described at the top of `workflow/Snakefile`, the settings are in `workflow/config.yaml`, and `workflow/NOTES.md` lists the problems met on Setonix and their fixes. The ones that matter when setting it up:
+This workflow does not use Snakemake's Slurm executor. The Snakefile submits each HBT chunk with `sbatch --wait` and records it with `sacct`, and `run_snakemake.sbatch` (`templates/`) is a one-core driver that loops, running whatever is ready and sleeping while SWIFT writes more. The design is described at the top of `workflow/Snakefile`, the settings are in `workflow/config.yaml`, and `workflow/NOTES.md` lists the problems met on Setonix and their fixes. The ones that matter when setting it up:
 
 - Start the driver from a fixed `WORKDIR`; two drivers started from different directories give a `LockException`.
 - `SLURM_MEM_PER_CPU` is removed for the submission and again before `srun`, otherwise `srun` refuses to start in an exclusive job.
@@ -181,14 +181,14 @@ This workflow does not use Snakemake's Slurm executor. The Snakefile submits eac
 
 ## 8. Running a box
 
-1. Initial conditions. Generate them with monofonIC (`ics/README.md`; configuration `ics/monofonIC_L50_N512.conf`). The 2048^3 link step is failing and the cause is not understood, and the `Omega_L = 0.6789` in the configuration needs checking against the flat value 0.6879 used by SWIFT.
-2. Output list. `swift/make_output_list.py` writes `output_list.txt` with one header line (`# Redshift`) and 126 redshifts, spaced uniformly in cosmic time: 10 Myr from z=30 to z=6, then 15 Myr to z=4, with the intervals before z=6 and z=4 shortened so that both are hit exactly. The 128^3, 512^3 and 2048^3 lists are identical.
-3. SWIFT. From the run directory, `sbatch submit_L50N512.sbatch` (2 nodes, 2 ranks per node with 64 threads). It restarts from `restart/*.rst` if they exist, and the parameter file sets a stop after 23 hours so a run can be continued with `sbatch --dependency=afterany:<jobid>`. When the run finishes cleanly it creates `swift_done`, which the workflow waits for before it analyses the last chunk. The L50_N512 run took 1598 steps in 6.47 hours of step time; the 513 full steps are 92% of that.
-4. HBT-HERONS and pruning. Copy `workflow/` into the run directory, set `run_dir` in `config.yaml` and `prune_dry_run: true`, check with `snakemake -n`, then `sbatch run_snakemake.sbatch`. HBT runs on five outputs at a time on one node, in order; after each chunk the snapshots not being kept are deleted (every tenth and the last are kept), once their HBT and FoF catalogues are confirmed to exist.
+1. Initial conditions. Generate them with monofonIC (`ics/README.md`; configuration `templates/monofonIC.conf`). The 2048^3 link step is failing and the cause is not understood. The configuration now sets Omega_L to 1 - Omega_m; the 512^3 file had 0.6789, against the flat 0.6879 used by SWIFT.
+2. Output list. `setup_run.py` writes (with `swift/make_output_list.py`) `output_list.txt` with one header line (`# Redshift`) and 126 redshifts, spaced uniformly in cosmic time: 10 Myr from z=30 to z=6, then 15 Myr to z=4, with the intervals before z=6 and z=4 shortened so that both are hit exactly. The 128^3, 512^3 and 2048^3 lists are identical.
+3. SWIFT. From the run directory, `sbatch submit_swift.sbatch` (2 nodes, 2 ranks per node with 64 threads). It restarts from `restart/*.rst` if they exist, and the parameter file sets a stop after 23 hours so a run can be continued with `sbatch --dependency=afterany:<jobid>`. When the run finishes cleanly it creates `swift_done`, which the workflow waits for before it analyses the last chunk. The L50_N512 run took 1598 steps in 6.47 hours of step time; the 513 full steps are 92% of that.
+4. HBT-HERONS and pruning. `setup_run.py` has already put `workflow/` in the run directory with `run_dir` and `prune_dry_run: true` set; check with `snakemake -n`, then `sbatch run_snakemake.sbatch`. HBT runs on five outputs at a time on one node, in order; after each chunk the snapshots not being kept are deleted (every tenth and the last are kept), once their HBT and FoF catalogues are confirmed to exist.
 5. Merger trees. Run `build_trees` on the finished HBT catalogues (section 5; not yet in the workflow).
-6. Power spectra. Run cosmokit on the snapshots you keep with `spectra/submit_cosmokit_pk.sbatch`. Since the workflow deletes snapshots that are not kept, spectra for every output need to be measured before pruning, which means a cosmokit rule in the workflow ahead of the prune rule. TODO: decide whether you want spectra at every output or only at the kept ones.
-7. Images. `analysis/data_prep/proj.py` makes nearest-grid-point projections of the z=4 snapshot, and `analysis/fig5_projections.py` draws them. imbas_renderer (https://github.com/doctorcbpower/imbas_renderer) is the intended per-snapshot renderer, and its build and command are TODO because I could not read its page.
-8. Archive to Acacia. Use `workflow/tools/archive_and_clean.py` (next section) once the workflow has finished.
+6. Power spectra. Run cosmokit on the snapshots you keep with `spectra/submit_cosmokit_pk.sbatch` in the run directory. Since the workflow deletes snapshots that are not kept, spectra for every output need to be measured before pruning, which means a cosmokit rule in the workflow ahead of the prune rule. TODO: decide whether you want spectra at every output or only at the kept ones.
+7. Images. imbas_renderer (https://github.com/doctorcbpower/imbas_renderer) is the intended per-snapshot renderer; AnalysisTools has an `ImbasRenderer` that drives it. Its build and command are TODO.
+8. Archive to Acacia. The workflow does this itself when `archive.enabled` is set; by hand, use `workflow/tools/archive_and_clean.py` (next section).
 
 ## 9. Helper scripts
 

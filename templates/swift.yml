@@ -1,0 +1,97 @@
+# SWIFT parameter file for @RUN_NAME@, written by setup_run.py: DM only, z=@Z_START@ -> z=@Z_END@
+# @BOX_SIZE@ Mpc/h, @N_PART@^3 particles, m_p = @M_PART@ Msun/h.
+
+# Define the system of units to use internally.
+InternalUnitSystem:
+  UnitMass_in_cgs:     1.98841e43    # 10^10 M_sun in grams
+  UnitLength_in_cgs:   3.08567758e24 # Mpc in centimeters
+  UnitVelocity_in_cgs: 1e5           # km/s in centimeters per second
+  UnitCurrent_in_cgs:  1             # Amperes
+  UnitTemp_in_cgs:     1             # Kelvin
+
+# Cosmological parameters (Omega_cdm = Omega_m - Omega_b; flat, so Omega_lambda = 1 - Omega_m)
+Cosmology:
+  h:              @H@
+  a_begin:        @A_BEGIN@          # z = @Z_START@
+  a_end:          @A_END@           # z = @Z_END@
+  Omega_cdm:      @OMEGA_CDM@
+  Omega_lambda:   @OMEGA_L@
+  Omega_b:        @OMEGA_B@
+
+# Time integration (time_begin/time_end are not used in a cosmological run;
+# the run is set by a_begin and a_end above).
+TimeIntegration:
+  time_begin: 0.
+  time_end:   1e-2
+  dt_min:     1e-10
+  dt_max:     1e-2
+
+Scheduler:
+  max_top_level_cells: @MAX_TOP_LEVEL_CELLS@
+
+# Snapshots at the times in output_list.txt (@N_OUTPUTS@ outputs, z=@Z_FIRST@ -> @Z_END@).
+# FoF is run at every snapshot and the group IDs are written into it,
+# which is what HBT-Herons reads. Output is distributed (one file per rank).
+Snapshots:
+  basename:            snap
+  subdir:              snapshots
+  output_list_on:      1
+  output_list:         ./output_list.txt
+  scale_factor_first:  0.0323   # ignored when output_list_on = 1
+  delta_time:          1.10     # ignored when output_list_on = 1
+  invoke_fof:          1
+  distributed:         1
+
+# Friends-of-friends. The minimum group size is also the minimum subhalo size in the HBT-HERONS config.
+FOF:
+  basename:                fof_output
+  min_group_size:          @MIN_GROUP_SIZE@
+  linking_types:           [0, 1, 0, 0, 0, 0, 0]   # link dark matter only (type 1)
+  attaching_types:         [0, 0, 0, 0, 0, 0, 0]   # nothing to attach in a DM-only run
+  linking_length_ratio:    0.2
+  absolute_linking_length: -1.
+  group_id_default:        2147483647
+  group_id_offset:         1
+
+# Restart files. Each dump is about the size of the memory footprint, so tune delta_hours against
+# scratch space. max_run_time is in hours and is one hour below the Slurm wall time so that SWIFT can
+# stop cleanly and write restart files.
+Restarts:
+  enable:         1
+  save:           1
+  onexit:         1
+  subdir:         restart
+  basename:       swift
+  delta_hours:    @RESTART_DELTA_HOURS@
+  max_run_time:   @MAX_RUN_HOURS@
+
+# Conserved-quantity statistics
+Statistics:
+  scale_factor_first:  0.011
+  delta_time:          1.10
+
+# Self-gravity
+Gravity:
+  eta:                      0.025
+  MAC:                      adaptive
+  epsilon_fmm:              0.001
+  theta_cr:                 0.7
+  mesh_side_length:         @MESH_SIDE@      # @MESH_FACTOR@ x the particle grid
+  distributed_mesh:         1         # use the MPI mesh (needs --enable-mpi-mesh-gravity, which was configured)
+  # Softening: @SOFT_FRACTION@ of the mean inter-particle spacing, comoving.
+  # spacing = @BOX_SIZE@/@N_PART@ Mpc/h = @SPACING_MPC@ Mpc, so the softening is @SOFT_MPC@ Mpc.
+  comoving_DM_softening:         @SOFT_MPC@
+  # No baryons here, but HBT-HERONS reads Gravity:comoving_baryon_softening from the snapshot
+  # metadata, so it must be recorded. Same values as the DM softening.
+  comoving_baryon_softening:     @SOFT_MPC@
+  max_physical_baryon_softening: @SOFT_MPC@
+  # The cap equals the comoving softening, so the physical softening (a times that) never reaches it
+  # and the softening stays comoving for the whole run.
+  max_physical_DM_softening:     @SOFT_MPC@
+
+# Initial conditions
+InitialConditions:
+  file_name:  ./ICs/@RUN_NAME@_swift.hdf5
+  periodic:   1
+  cleanup_h_factors: 0
+  cleanup_velocity_factors: 0

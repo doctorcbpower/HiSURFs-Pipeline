@@ -6,13 +6,13 @@
 # be pinned to fewer cores than there are OpenMP threads, hence --cpu-bind=cores with 64 cores per rank.
 
 #SBATCH --job-name=hbt_chunk
-#SBATCH --account=pawsey1164
-#SBATCH --partition=work
-#SBATCH --nodes=1
+#SBATCH --account=@ACCOUNT@
+#SBATCH --partition=@PARTITION@
+#SBATCH --nodes=@HBT_NODES@
 #SBATCH --ntasks-per-node=2
 #SBATCH --cpus-per-task=64
 #SBATCH --exclusive
-#SBATCH --time=01:00:00
+#SBATCH --time=@HBT_TIME@
 #SBATCH --output=logs/hbt_%j.out
 #SBATCH --error=logs/hbt_%j.err
 
@@ -22,11 +22,11 @@ mkdir -p logs
 
 : "${START:?START is not set (the Snakefile passes it with --export)}"
 : "${END:?END is not set (the Snakefile passes it with --export)}"
-EXEC="${EXEC:-$HOME/Codes/HBT-HERONS/build/HBT}"
-CONF="${CONF:-$PWD/hbt_L50N512.conf}"
+EXEC="${EXEC:-@HBT_EXEC@}"
+CONF="${CONF:-@RUN_DIR@/hbt_@RUN_NAME@.conf}"
 
 set +u
-module load PrgEnv-gnu cray-hdf5-parallel
+module load @MODULES_HBT@
 set -u
 export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
 

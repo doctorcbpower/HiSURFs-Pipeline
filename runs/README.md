@@ -27,7 +27,5 @@ Only L50_N512 has been analysed in full so far.
 
 ## Adding a run
 
-1. Make `runs/<box>/`.
-2. Copy and edit the SWIFT parameter file and submission script from the nearest existing run, and generate `output_list.txt` with `swift/make_output_list.py`.
-3. Copy `hbt/hbt_template.conf`, replace the placeholders, and set `MaxSnapshotIndex`.
-4. After the run, add `swift_parameters_as_run.txt`, write `RUN.md`, and put its plots in `figures/`.
+1. Make `runs/<box>/` and put the config YAML you gave `setup_run.py` in it (`setup_run.py` copies it into the run directory as `RUN_CONFIG.yaml`).
+2. After the run, add `swift_parameters_as_run.txt`, write `RUN.md`, and put its plots in `figures/`.

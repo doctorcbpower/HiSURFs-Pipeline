@@ -1,6 +1,6 @@
 # Initial conditions
 
-The initial conditions are generated with monofonIC, installed on Setonix in `~/software/monofonIC` (commit: TODO). `monofonIC_L50_N512.conf` is the configuration used for the 512^3 box. It was copied from Setonix as it stands; the only change is that a trailing shell prompt was removed from the end of the file.
+The initial conditions are generated with monofonIC, installed on Setonix in `~/software/monofonIC` (commit: TODO). `templates/monofonIC.conf` is the configuration, made from the one used for the 512^3 box, and `setup_run.py` writes it with the grid, box, redshift, cosmology and seed from the run YAML. Omega_L is set to 1 - Omega_m; the 512^3 file had 0.6789, which is not flat. The submission script is `templates/submit_monofonIC.sbatch`.
 
 ## What the configuration sets
 

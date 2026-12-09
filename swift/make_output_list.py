@@ -1,59 +1,78 @@
 #!/usr/bin/env python3
-"""Generate a SWIFT output_list file for the L50N2048 rerun.
+"""Generate a SWIFT output_list file with snapshots spaced uniformly in cosmic time.
 
-Snapshot spacing is uniform in cosmic time:
-  10 Myr from z=30 to z=6, then 15 Myr from z=6 to z=4.
-The last interval before each boundary is shortened so that z=6 and z=4
-are hit exactly.
+The spacing is set by a list of segments, each "until redshift z, every dt Myr". The last interval of each
+segment is shortened so that the segment boundary is hit exactly. The default reproduces the Hi-SURFS list:
+10 Myr from z=30 to z=6, then 15 Myr from z=6 to z=4 (126 outputs).
 
-Cosmology: SURFS (Planck 2016), matter + Lambda only. Radiation is ignored,
-which is fine here because the times are only used to set the spacing.
+Cosmology is flat LCDM, matter plus Lambda only. Radiation is ignored, which is fine here because the times
+are only used to set the spacing. For a flat universe the cosmic time has a closed form,
+    t(a) = 2 / (3 H0 sqrt(OL)) * asinh( sqrt(OL/Om) * a^1.5 ),
+so this needs only the standard library (it runs on a bare Python on Setonix).
+
+Command line (writes output_list.txt, and redshift_list.txt for the tree code, in the current directory):
+    python3 make_output_list.py                              # SURFS cosmology, Hi-SURFS cadence
+    python3 make_output_list.py --h 0.6751 --omega-m 0.3121 --z-first 30 --segments 6:10 4:15
 """
-import numpy as np
-from scipy.integrate import quad
-from scipy.optimize import brentq
+import argparse
+import math
 
-h, Om, OL = 0.6751, 0.3121, 0.6879
+DEFAULT_SEGMENTS = [(6.0, 10.0), (4.0, 15.0)]       # (redshift reached, cadence in Myr)
 
-# H0 in 1/Myr: (h*100 km/s/Mpc) -> 1/s -> 1/Myr
-H0 = h * 100.0 * 1e3 / 3.0857e22 * 3.15576e13
-
-
-def t_of_a(a):
-    """Cosmic time (Myr) at scale factor a."""
-    integrand = lambda x: 1.0 / (x * np.sqrt(Om / x**3 + OL))
-    return quad(integrand, 0.0, a)[0] / H0
+MPC_KM = 3.0857e19                                  # km per Mpc
+MYR_S = 3.15576e13                                  # seconds per Myr
 
 
-def a_of_t(t):
-    """Invert t(a) numerically."""
-    return brentq(lambda a: t_of_a(a) - t, 1e-4, 1.0)
+def make_output_list(h, omega_m, z_first, segments):
+    """Return the output redshifts, from z_first down to the last segment's end.
+
+    segments: list of (z_end, dt_myr), with z_end decreasing. Times are uniform in cosmic time.
+    """
+    om, ol = omega_m, 1.0 - omega_m
+    h0 = h * 100.0 / MPC_KM * MYR_S                 # H0 in 1/Myr
+    k = 2.0 / (3.0 * h0 * math.sqrt(ol))
+    s = math.sqrt(ol / om)
+
+    def t_of_a(a):
+        return k * math.asinh(s * a ** 1.5)
+
+    def a_of_t(t):
+        return (math.sinh(t / k) / s) ** (2.0 / 3.0)
+
+    z_edges = [z_first] + [z for z, _ in segments]
+    if any(z1 >= z0 for z0, z1 in zip(z_edges[:-1], z_edges[1:])):
+        raise ValueError("segment end redshifts must decrease from z_first")
+    t_edges = [t_of_a(1.0 / (1.0 + z)) for z in z_edges]
+
+    times = [t_edges[0]]
+    for (t0, t1), (_, dt) in zip(zip(t_edges[:-1], t_edges[1:]), segments):
+        n = int(math.ceil((t1 - t0) / dt - 1e-9))
+        times += [t0 + dt * i for i in range(1, n)] + [t1]   # the last step is shortened to land on t1
+    return [1.0 / a_of_t(t) - 1.0 for t in times]
 
 
-def times(t_start, t_end, dt):
-    """Times from t_start to t_end in steps of dt; always ends exactly on t_end."""
-    n = int(np.ceil((t_end - t_start) / dt - 1e-9))
-    ts = list(t_start + dt * np.arange(n))
-    ts.append(t_end)
-    return ts
+def write_lists(z_list, output_list="output_list.txt", redshift_list="redshift_list.txt"):
+    """output_list.txt is read by SWIFT; redshift_list.txt (index, z) is read by the tree code."""
+    with open(output_list, "w") as f:
+        f.write("# Redshift\n")
+        f.writelines(f"{z:.6f}\n" for z in z_list)
+    with open(redshift_list, "w") as f:
+        f.writelines(f"{i} {z:.6f}\n" for i, z in enumerate(z_list))
 
 
-z_hi, z_mid, z_lo = 30.0, 6.0, 4.0
-t30, t6, t4 = (t_of_a(1.0 / (1.0 + z)) for z in (z_hi, z_mid, z_lo))
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--h", type=float, default=0.6751)
+    p.add_argument("--omega-m", type=float, default=0.3121)
+    p.add_argument("--z-first", type=float, default=30.0)
+    p.add_argument("--segments", nargs="+", default=[f"{z:g}:{dt:g}" for z, dt in DEFAULT_SEGMENTS],
+                   help="z_end:dt_myr pairs, e.g. 6:10 4:15")
+    a = p.parse_args()
+    segments = [(float(s.split(":")[0]), float(s.split(":")[1])) for s in a.segments]
+    z = make_output_list(a.h, a.omega_m, a.z_first, segments)
+    write_lists(z)
+    print(f"{len(z)} outputs, z = {z[0]:.3f} -> {z[-1]:.3f}; wrote output_list.txt and redshift_list.txt")
 
-early = times(t30, t6, 10.0)          # 10 Myr cadence, z=30 -> 6
-late = times(t6, t4, 15.0)[1:]        # 15 Myr cadence, z=6 -> 4 (skip duplicate z=6)
-all_t = early + late
 
-a_list = [a_of_t(t) for t in all_t]
-z_list = [1.0 / a - 1.0 for a in a_list]
-
-with open("output_list.txt", "w") as f:
-    f.write("# Redshift\n")
-    for z in z_list:
-        f.write(f"{z:.6f}\n")
-
-dts = np.diff(all_t)
-print(f"{len(z_list)} outputs, z = {z_list[0]:.3f} -> {z_list[-1]:.3f}")
-print(f"{(np.array(z_list) >= 6 - 1e-6).sum()} outputs at z >= 6")
-print(f"spacing: min {dts.min():.2f} Myr, max {dts.max():.2f} Myr")
+if __name__ == "__main__":
+    main()

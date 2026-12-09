@@ -1,0 +1,65 @@
+# Run configuration for setup_run.py:   python3 setup_run.py example_run.yaml
+# This one describes L50_N512. Make a copy for a new run and change the values.
+
+run:
+  name: L50_N512                          # run directory is <scratch_dir>/<name>
+  scratch_dir: /scratch/pawsey1164/cpower
+  account: pawsey1164
+  partition: work
+
+# Absolute paths on the machine where the run happens (~ and $HOME are expanded).
+executables:
+  swift:        /scratch/pawsey1164/cpower/L50_N2048/swift_mpi
+  hbt:          ~/Codes/HBT-HERONS/build/HBT
+  build_trees:  ~/software/dhalo-trees/build_trees         # TODO: set when the build exists
+  cosmokit:     ~/software/cosmokit/build-mpi/cosmokit
+  monofonic:    ~/software/monofonIC/build/monofonIC       # the MPI build
+  python_env:   ~/software/myenv_3.11/bin/activate         # has Snakemake and PyYAML
+  # METIS and ParMETIS library directories, which SWIFT needs at run time
+  parmetis_lib: /software/setonix/2026.11/software/linux-sles15-zen3/gcc-14.2.0/parmetis-4.0.3-yz744pzkuuxel33ehadp3m5uhknh2gm4/lib
+  metis_lib:    /software/setonix/2026.11/software/linux-sles15-zen3/gcc-14.2.0/metis-5.1.0-iejshytctboxbbp3afdizj5jacm5joyn/lib
+
+# modules:     # optional: replace the module list of a step (swift, hbt, cosmokit, monofonic, trees)
+#   swift: PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8
+
+simulation:
+  box_size: 50.0            # Mpc/h
+  n_particles: 512          # per dimension
+  z_start: 99
+  z_end: 4
+  seed: 12345
+  cosmology:                # flat: Omega_lambda = 1 - omega_m
+    h: 0.6751
+    omega_m: 0.3121
+    omega_b: 0.0491
+    sigma_8: 0.8150
+    n_s: 0.9653
+  softening_fraction: 0.04  # of the mean particle spacing, comoving throughout (1/25)
+  mesh_factor: 2            # gravity mesh = mesh_factor x n_particles per side (the 2048^3 draft used 1)
+  fof_min_group_size: 20    # also the minimum subhalo size in HBT-HERONS
+  # max_top_level_cells: 32
+  # restart_delta_hours: 6
+
+snapshots:
+  z_first: 30
+  # Output times are uniform in cosmic time: each entry is [redshift reached, spacing in Myr].
+  # The last entry must end at simulation.z_end.
+  segments: [[6, 10], [4, 15]]
+  keep_every: 10            # keep a full snapshot every this many outputs (and the last one)
+  chunk_size: 5             # outputs per HBT-HERONS job
+
+resources:
+  ics:   { nodes: 2, time: "01:00:00" }
+  swift: { nodes: 2, ranks_per_node: 2, threads: 64, time: "24:00:00" }   # max_run_time is set to time - 1 h
+  hbt:   { nodes: 1, time: "01:00:00" }                                   # per chunk
+  trees: { nodes: 1, ranks_per_node: 8, time: "04:00:00" }
+  cosmokit: { nodes: 1, nmesh: 1024, time: "00:30:00" }
+
+workflow:
+  prune_dry_run: true       # first pass: list what would be deleted, delete nothing
+  ntreefile: 64
+
+archive:                    # copy to Acacia when the run has finished (workflow/tools/archive_and_clean.py)
+  enabled: false
+  remote: "pawsey1164:TODO-bucket/L50_N512"
+  execute: false            # false = dry run

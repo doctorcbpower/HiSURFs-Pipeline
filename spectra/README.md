@@ -4,12 +4,12 @@ This step measures the matter power spectrum, and the velocity spectra, of a sna
 
 ## Running
 
-The build recipe and usage are at the top of `submit_cosmokit_pk.sbatch`. The script has not yet been run on Setonix, so test it first on the 512^3 z=4 snapshot with one node; the result should match the existing `.pk` files to round-off if the options agree.
+`setup_run.py` writes the script into `<run>/spectra/` (from `templates/submit_cosmokit_pk.sbatch`). The build recipe and usage are at the top of it. The script has not yet been run on Setonix, so test it first on the 512^3 z=4 snapshot with one node; the result should match the existing `.pk` files to round-off if the options agree.
 
 ```bash
 sbatch --nodes=1 --time=00:30:00 \
   --export=ALL,INPUT=<snapshot_0125.hdf5>,NMESH=1024,OUT=pk_test_N512 \
-  spectra/submit_cosmokit_pk.sbatch
+  submit_cosmokit_pk.sbatch
 ```
 
 ## Choices
