@@ -27,5 +27,5 @@ The script restarts from `restart/*.rst` if they exist. SWIFT stops cleanly befo
 
 - The record of what ran is the `swift_parameters_as_run.txt` that SWIFT writes; keep it in `runs/<box>/`.
 - Keep the first lines of each log. The banner records the version, revision and configure options.
-- Softening is 1/25 of the mean particle spacing, comoving throughout; the gravity mesh was twice the particle grid for the 128^3 and 512^3 boxes.
+- Softening is 1/25 of the mean particle spacing, comoving throughout; the gravity mesh is twice the particle grid.
 - Build instructions are in `docs/HOWTO.md`, section 3. The performance of a finished run is measured with `workflow/tools/perf_report.py`.
