@@ -1,0 +1,24 @@
+# build_trees parameters for HBT-HERONS input. Replace the <...> placeholders.
+basedir = <RUN_DIR>/
+subhalo_catalogue_path = hbt/XXX/SubSnap_XXX
+subhalo_ids_path       = hbt/XXX/SubSnap_XXX
+subhalo_format = HBT
+ifirst = 0
+ilast  = <LAST_OUTPUT_INDEX>
+snapnum_file = none
+lbox = <BOX_MPC_H>
+omega0 = 0.3121
+lambda0 = 0.6879
+h0 = 0.6751
+omegab = 0.0491
+descendants_format = none
+descendants_path   = none
+zfile = redshift_list.txt
+mfrac = 0.75
+rfactor = 1.0
+remerge = .true.
+interpolate = .true.
+separate_branches = .true.
+treedir = ./trees/
+ntreefile = 64
+tree_basename = tree

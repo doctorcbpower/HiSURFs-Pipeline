@@ -1,0 +1,28 @@
+# HBT-HERONS
+
+This step builds subhalo catalogues, and the tracking information the merger trees need, from the SWIFT snapshots and their inline FoF group IDs.
+
+## Inputs and outputs
+
+- Inputs: `snapshots/snap_NNNN/` and the FoF group IDs inside them, in the run directory on scratch.
+- Outputs: `hbt/NNN/SubSnap_NNN.*.hdf5` in the run directory, one set per output.
+
+## Running it
+
+In normal use it is run by the Snakemake workflow (`workflow/`), five outputs at a time, while SWIFT is still writing. The chunk script is `workflow/submit_hbt_chunk.sbatch`, which runs
+
+```bash
+srun --cpu-bind=cores -n 2 -c 64 HBT <config> <start> <end>
+```
+
+on one node, with 2 MPI ranks and 64 OpenMP threads each. By hand, `runs/L50_N2048/submit_hbt_L50N2048.sbatch` runs the whole range as one job.
+
+## Configuration
+
+`hbt_template.conf` is the configuration for a DM-only SWIFT run with distributed output. Copy it to `runs/<box>/`, replace `<RUN_DIR>`, and set `MaxSnapshotIndex` to the number of outputs minus one. The same value is `max_index` in `workflow/config.yaml`.
+
+## Things to know
+
+- Outputs must be run in order, because each catalogue builds on the previous one. When restarting from an earlier output, delete the later catalogues first, otherwise the tracks mix and the trees are invalid.
+- Ranks must not be pinned to fewer cores than there are OpenMP threads.
+- Build instructions and the CMake options are in `docs/HOWTO.md`, section 4.

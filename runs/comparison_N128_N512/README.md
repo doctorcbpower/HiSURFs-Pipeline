@@ -1,10 +1,10 @@
 # Comparison of L50_N128 and L50_N512 at z=4
 
-Both runs use the same box and cosmology and share their large-scale phases: the same haloes form in the same places (median separation 0.05 Mpc/h for the matched centrals), so they can be compared object by object. The monofonIC configuration for L50_N128 is not yet in the repository, so the seed is only confirmed for L50_N512 (12345). Everything here is at output 125 (z=4) unless stated. Scripts are in `analysis/`; the figures are in `results/figures/`. The comparison uses a single realisation of a 50 Mpc/h box, so there are few massive haloes: the highest host-mass bin in the matched sample holds 15 haloes.
+Both runs use the same box and cosmology and share their large-scale phases: the same haloes form in the same places (median separation 0.05 Mpc/h for the matched centrals), so they can be compared object by object. The monofonIC configuration for L50_N128 is not yet in the repository, so the seed is only confirmed for L50_N512 (12345). Everything here is at output 125 (z=4) unless stated. Scripts are in `analysis/`; the figures are in `figures/`. The comparison uses a single realisation of a 50 Mpc/h box, so there are few massive haloes: the highest host-mass bin in the matched sample holds 15 haloes.
 
 ## Power spectra
 
-Figure: `results/figures/fig4_power_spectra.png`.
+Figure: `figures/fig4_power_spectra.png`.
 
 - Both initial-condition spectra agree with linear theory at z=99 once the subtracted shot noise is added back (see `ics/README.md`).
 - At z=4 both runs follow linear theory for k below about 0.3 /Mpc and halofit (Mead 2020) to within about 10% beyond that, out to k of about 4 /Mpc for L50_N128 and about 10 /Mpc for L50_N512. The scatter at low k reflects the small number of modes.
@@ -12,7 +12,7 @@ Figure: `results/figures/fig4_power_spectra.png`.
 
 ## Mass functions
 
-Figure: `results/figures/fig1_mass_functions.png`.
+Figure: `figures/fig1_mass_functions.png`.
 
 - The FoF mass functions of the two runs overlap, and follow the hmf fits for FoF haloes to about 10%.
 - The largest FoF groups have 3.09e12 M_sun/h (L50_N128) and 2.90e12 M_sun/h (L50_N512). The most massive HBT hosts, summing central and satellites, have 2.94e12 and 2.64e12 M_sun/h.
@@ -21,11 +21,11 @@ Figure: `results/figures/fig1_mass_functions.png`.
 
 ## Resolved haloes through time
 
-At output 120 (z=4.16), the satellites in L50_N512 hold 12 to 29% of the host mass, depending on host mass between 1.5e11 and 3e12 M_sun/h, against 0.5 to 19% in L50_N128. The first resolved central subhalo, with at least 20 bound particles, appears at z of about 18 in L50_N512 and about 10.5 in L50_N128. At z=4 L50_N512 has 172,989 centrals and 33,137 satellites; L50_N128 has 1389 and 126. Figure: `results/exploratory/hbt_N128_vs_N512.png`.
+At output 120 (z=4.16), the satellites in L50_N512 hold 12 to 29% of the host mass, depending on host mass between 1.5e11 and 3e12 M_sun/h, against 0.5 to 19% in L50_N128. The first resolved central subhalo, with at least 20 bound particles, appears at z of about 18 in L50_N512 and about 10.5 in L50_N128. At z=4 L50_N512 has 172,989 centrals and 33,137 satellites; L50_N128 has 1389 and 126. Figure: `exploratory/hbt_N128_vs_N512.png`.
 
 ## Matched structural properties
 
-Figures: `results/figures/fig3_matched_properties.png`, `fig3b_ratio_vs_mass.png`. 647 of the 668 L50_N512 centrals above 1.5e11 M_sun/h (host mass) have a counterpart in L50_N128, with a median separation of 0.05 Mpc/h. Median ratios of L50_N128 to L50_N512:
+Figures: `figures/fig3_matched_properties.png`, `fig3b_ratio_vs_mass.png`. 647 of the 668 L50_N512 centrals above 1.5e11 M_sun/h (host mass) have a counterpart in L50_N128, with a median separation of 0.05 Mpc/h. Median ratios of L50_N128 to L50_N512:
 
 - Central bound mass 1.24, host total mass 1.04, T/|U| of the bound particles 0.94 (scatter 0.04 dex).
 - Vmax 1.06 and Vpeak 1.12, with scatter of 0.05 and 0.04 dex.
@@ -35,7 +35,7 @@ With host mass, the ratios for central bound mass, half-mass radius and angular 
 
 ## Vmax and Rmax
 
-Figure: `results/figures/fig2_vmax_rmax.png`.
+Figure: `figures/fig2_vmax_rmax.png`.
 
 - `Vmax^2 * Rmax / (G * m_p)` is an integer to within 0.01 for essentially every subhalo. Vmax is therefore the circular velocity at the radius of one particle, set by that whole number of enclosed particles. This produces the stripes visible in the plot.
 - Fewer than 30 particles are enclosed at Rmax for 62% of the L50_N512 subhaloes and 73% of the L50_N128 ones; fewer than 100 for 92% and 97%. The medians are 24 and 19.
@@ -44,7 +44,7 @@ Figure: `results/figures/fig2_vmax_rmax.png`.
 
 ## Projections
 
-Figure: `results/figures/fig5_projections.png`. The 20 most massive hosts in each run are circled at the virial radius (Bryan and Norman 1998, Delta_vir = 176 times the critical density at z=4, from the host-total bound mass), which is 273 to 356 comoving kpc/h. Seventeen of the twenty in L50_N128 are also among the twenty in L50_N512.
+Figure: `figures/fig5_projections.png`. The 20 most massive hosts in each run are circled at the virial radius (Bryan and Norman 1998, Delta_vir = 176 times the critical density at z=4, from the host-total bound mass), which is 273 to 356 comoving kpc/h. Seventeen of the twenty in L50_N128 are also among the twenty in L50_N512.
 
 ## Open questions
 

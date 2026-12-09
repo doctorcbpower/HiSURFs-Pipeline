@@ -23,6 +23,10 @@ The `.pk` files are cosmokit measurements of the z=4 snapshots (https://github.c
 - `fig4_power_spectra.py`: matter and velocity power spectra against linear theory and halofit from CAMB.
 - `fig5_projections.py`: projected density maps with the 20 most massive haloes circled at the virial radius (Bryan and Norman 1998, computed from the host-total bound mass).
 
+- `fig6_ic_spectra_N512_N2048.py` and `fig7_ic_velocity_spectra_N512_N2048.py`: initial-condition power spectra and velocity spectra of L50_N512 against L50_N2048. Their default data paths are on your Mac; pass the options to point elsewhere.
+
+Plots for a single run go in `runs/<box>/figures/`; plots that compare two runs go in `runs/comparison_<A>_<B>/figures/`.
+
 `common.py` holds the loaders and constants shared by the figure scripts: units, softening lengths, particle masses and the host-total mass calculation.
 
 ## Choices worth knowing about
@@ -34,4 +38,4 @@ The `.pk` files are cosmokit measurements of the z=4 snapshots (https://github.c
 
 ## exploratory/
 
-Earlier scripts, kept because the figures in `results/exploratory/` came from them. They are superseded by the scripts above but still run against the same data layout. `pk.py` shows how the initial-condition spectra were corrected for the shot-noise subtraction. Their inputs come from `hbt_summary.py`, `match_dump.py`, `match_dump2.py` and `vmax_dump.py`, which also need the HBT catalogues. `vmax_dump.py` has the output index set in the script; edit it for another output.
+Earlier scripts, kept because the figures in `runs/comparison_N128_N512/exploratory/` came from them. They are superseded by the scripts above but still run against the same data layout. `pk.py` shows how the initial-condition spectra were corrected for the shot-noise subtraction. Their inputs come from `hbt_summary.py`, `match_dump.py`, `match_dump2.py` and `vmax_dump.py`, which also need the HBT catalogues. `vmax_dump.py` has the output index set in the script; edit it for another output.

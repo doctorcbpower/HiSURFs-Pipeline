@@ -31,4 +31,4 @@ The parameters SWIFT recorded are in `swift_parameters_as_run.txt`. The HBT-HERO
 
 ## Results
 
-At z=4 the largest FoF group has 3.09e12 M_sun/h. HBT-HERONS finds its first resolved central subhalo (at least 20 bound particles) at z of about 10.5, and 1389 centrals and 126 satellites at z=4. The comparison with L50_N512 is in `docs/convergence_N128_N512.md`.
+At z=4 the largest FoF group has 3.09e12 M_sun/h. HBT-HERONS finds its first resolved central subhalo (at least 20 bound particles) at z of about 10.5, and 1389 centrals and 126 satellites at z=4. The comparison with L50_N512 is in `runs/comparison_N128_N512/README.md`.

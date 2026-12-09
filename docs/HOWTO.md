@@ -25,13 +25,15 @@ The repository holds configuration, scripts and records. Data live on scratch an
 ```
 repository                              run directory on scratch
 ics/        monofonIC configuration     /scratch/pawsey1164/cpower/L50_N512/
-runs/L50_*/ SWIFT and HBT configuration   L50_N512.yml, output_list.txt, ICs/
-            submission scripts, RUN.md    snapshots/snap_NNNN/snap_NNNN.hdf5
-workflow/   Snakemake workflow            fof_output_NNNN.hdf5
-workflow/tools/  archive and performance  hbt/NNN/SubSnap_NNN.*.hdf5
-analysis/   figure scripts                trees/  (dhalos_trees output, TODO)
-results/    figures                       workflow/  (copy of workflow/)
-docs/       this note and write-ups       restart/  logs/  timesteps.txt
+swift/      output list, SWIFT notes      L50_N512.yml, output_list.txt, ICs/
+hbt/        HBT config template, notes    snapshots/snap_NNNN/snap_NNNN.hdf5
+trees/      dhalos_trees template         fof_output_NNNN.hdf5
+spectra/    cosmokit script               hbt/NNN/SubSnap_NNN.*.hdf5
+workflow/   Snakemake workflow, tools/    trees/  (dhalos_trees output, TODO)
+analysis/   figure scripts                workflow/  (copy of workflow/)
+runs/       per-box config, RUN.md,       restart/  logs/  timesteps.txt
+            figures/, comparisons
+docs/       this note
 ```
 
 Software is installed under `$MYSOFTWARE` (`/software/projects/pawsey1164/<user>`) or `~/software`. The current scripts expect SWIFT at `/scratch/pawsey1164/cpower/L50_N2048/swift_mpi`, HBT-HERONS at `~/Codes/HBT-HERONS/build/HBT`, cosmokit at `~/software/cosmokit/build-mpi/cosmokit` and Python in `~/software/myenv_3.11`. Pick one convention for the 2048^3 run and set the `EXEC`, `COSMOKIT` and `WORKDIR` variables in the scripts to match.
@@ -147,7 +149,7 @@ tree_basename = tree
 
 ## 6. Building cosmokit
 
-cosmokit measures the power spectra (https://github.com/doctorcbpower/cosmokit). It is OpenMP within a node and MPI across nodes, with an x-slab decomposition, so the number of ranks cannot exceed the mesh size. The build recipe is at the top of `analysis/data_prep/submit_cosmokit_pk.sbatch`:
+cosmokit measures the power spectra (https://github.com/doctorcbpower/cosmokit). It is OpenMP within a node and MPI across nodes, with an x-slab decomposition, so the number of ranks cannot exceed the mesh size. The build recipe is at the top of `spectra/submit_cosmokit_pk.sbatch`:
 
 ```bash
 module load PrgEnv-gnu cray-fftw cray-hdf5-parallel
@@ -180,11 +182,11 @@ This workflow does not use Snakemake's Slurm executor. The Snakefile submits eac
 ## 8. Running a box
 
 1. Initial conditions. Generate them with monofonIC (`ics/README.md`; configuration `ics/monofonIC_L50_N512.conf`). The 2048^3 link step is failing and the cause is not understood, and the `Omega_L = 0.6789` in the configuration needs checking against the flat value 0.6879 used by SWIFT.
-2. Output list. `runs/L50_N512/make_output_list.py` writes `output_list.txt` with one header line (`# Redshift`) and 126 redshifts, spaced uniformly in cosmic time: 10 Myr from z=30 to z=6, then 15 Myr to z=4, with the intervals before z=6 and z=4 shortened so that both are hit exactly. The 128^3, 512^3 and 2048^3 lists are identical.
+2. Output list. `swift/make_output_list.py` writes `output_list.txt` with one header line (`# Redshift`) and 126 redshifts, spaced uniformly in cosmic time: 10 Myr from z=30 to z=6, then 15 Myr to z=4, with the intervals before z=6 and z=4 shortened so that both are hit exactly. The 128^3, 512^3 and 2048^3 lists are identical.
 3. SWIFT. From the run directory, `sbatch submit_L50N512.sbatch` (2 nodes, 2 ranks per node with 64 threads). It restarts from `restart/*.rst` if they exist, and the parameter file sets a stop after 23 hours so a run can be continued with `sbatch --dependency=afterany:<jobid>`. When the run finishes cleanly it creates `swift_done`, which the workflow waits for before it analyses the last chunk. The L50_N512 run took 1598 steps in 6.47 hours of step time; the 513 full steps are 92% of that.
 4. HBT-HERONS and pruning. Copy `workflow/` into the run directory, set `run_dir` in `config.yaml` and `prune_dry_run: true`, check with `snakemake -n`, then `sbatch run_snakemake.sbatch`. HBT runs on five outputs at a time on one node, in order; after each chunk the snapshots not being kept are deleted (every tenth and the last are kept), once their HBT and FoF catalogues are confirmed to exist.
 5. Merger trees. Run `build_trees` on the finished HBT catalogues (section 5; not yet in the workflow).
-6. Power spectra. Run cosmokit on the snapshots you keep with `analysis/data_prep/submit_cosmokit_pk.sbatch`. Since the workflow deletes snapshots that are not kept, spectra for every output need to be measured before pruning, which means a cosmokit rule in the workflow ahead of the prune rule. TODO: decide whether you want spectra at every output or only at the kept ones.
+6. Power spectra. Run cosmokit on the snapshots you keep with `spectra/submit_cosmokit_pk.sbatch`. Since the workflow deletes snapshots that are not kept, spectra for every output need to be measured before pruning, which means a cosmokit rule in the workflow ahead of the prune rule. TODO: decide whether you want spectra at every output or only at the kept ones.
 7. Images. `analysis/data_prep/proj.py` makes nearest-grid-point projections of the z=4 snapshot, and `analysis/fig5_projections.py` draws them. imbas_renderer (https://github.com/doctorcbpower/imbas_renderer) is the intended per-snapshot renderer, and its build and command are TODO because I could not read its page.
 8. Archive to Acacia. Use `workflow/tools/archive_and_clean.py` (next section) once the workflow has finished.
 
@@ -224,12 +226,14 @@ python3 workflow/tools/perf_report.py sacct <jobid> <jobid> ...
 
 ## 11. Open items
 
-- The Acacia bucket and path for the three boxes.
+- The Acacia bucket and path for the four boxes (record it in `runs/README.md`).
 - The dhalos_trees source, build and a rule for it in the workflow.
 - The HBT-HERONS commit, and HBT timings.
 - The imbas_renderer build and command.
 - Per-snapshot power spectra: whether to add a cosmokit rule before pruning.
-- The remaining items in the README open list (chunked against continuous HBT, `dt_max`, the monofonIC problem, `Omega_L`).
+- Which SWIFT build each box used (the records differ; section 3).
+- A comparison of HBT run in chunks of five outputs against one continuous run, for outputs 0 to 9.
+- The `Omega_L` value in the monofonIC configuration (`ics/README.md`).
 
 ## Sources
 
