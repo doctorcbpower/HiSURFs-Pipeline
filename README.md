@@ -18,18 +18,19 @@ The initial conditions are made with monofonIC (`ics/`). SWIFT then evolves them
 ics/            monofonIC configuration(s) used to make the initial conditions
 runs/           one folder per run: SWIFT and HBT configuration, submission scripts, RUN.md
 workflow/       Snakemake workflow (HBT in chunks, then pruning) and its Slurm scripts
+workflow/tools/ archive-to-Acacia and performance-report scripts
 analysis/       scripts that make the comparison figures; analysis/README.md explains the order
 results/        figures and the small IC power-spectrum files
-docs/           written-up results
+docs/           written-up results; docs/HOWTO.md covers the build and run from scratch
 ```
 
-Start with the `RUN.md` in each run folder. It records what was run, on how many nodes, how long it took, with which software versions, and what was found.
+For building the software and running a box from scratch, start with `docs/HOWTO.md`. For what was run and what was found, start with the `RUN.md` in each run folder. It records what was run, on how many nodes, how long it took, with which software versions, and what was found.
 
 ## Reproducing
 
 Initial conditions: see `ics/README.md`.
 
-SWIFT: `sbatch runs/L50_N512/submit_L50N512.sbatch` from a run directory that contains the parameter file, `ICs/` and `output_list.txt`. The file `runs/*/swift_parameters_as_run.txt` is what SWIFT recorded as actually used; the `.yml` files are the ones we wrote and, for L50_N512, they differ in places (see that run's RUN.md).
+SWIFT: `sbatch runs/L50_N512/submit_L50N512.sbatch` from a run directory that contains the parameter file, `ICs/` and `output_list.txt`. The file `runs/*/swift_parameters_as_run.txt` is what SWIFT recorded as actually used, and is the record of a finished run. The parameter file for a new run is written in its run directory on scratch; `runs/L50_N2048/L50_N2048.yml` is the draft for the 2048^3 box.
 
 Workflow: copy `workflow/` into the run directory, set `run_dir` in `config.yaml`, then `sbatch run_snakemake.sbatch`. The workflow is described at the top of `workflow/Snakefile`. Set `prune_dry_run: true` first and check what it would delete.
 

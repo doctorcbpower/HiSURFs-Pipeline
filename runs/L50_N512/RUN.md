@@ -10,7 +10,7 @@ A 512^3 dark-matter-only run of the 50 Mpc/h box, at 1/64 of the particle number
 - Gravity: comoving Plummer softening 0.0057861 Mpc (0.003906 Mpc/h, 1/25 of the mean particle spacing), kept comoving throughout; distributed particle-mesh grid of 1024; `eta=0.025`, `theta_cr=0.7`, `dt_max=1e-2`.
 - Restart files every 6 hours; run stops cleanly after 23 hours so that it can be continued.
 
-The parameters SWIFT recorded are in `swift_parameters_as_run.txt`. They differ from `L50_N512.yml` in this folder in at least one place: the mesh is 1024 in the run and 512 in the file. `L50_N512.yml` is the file we wrote first, so use the recorded parameters for what actually ran.
+The parameters SWIFT recorded are in `swift_parameters_as_run.txt`, which is the record of what actually ran. An earlier hand-written `L50_N512.yml` that was kept here had a mesh of 512 where the run used 1024, so it was removed as stale; the parameter file used by the job lives in the run directory on scratch, and `submit_L50N512.sbatch` expects it there as `L50_N512.yml`.
 
 ## Software
 
