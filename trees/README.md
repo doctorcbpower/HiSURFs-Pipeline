@@ -12,7 +12,7 @@ This step converts the HBT-HERONS catalogues into the DHalo merger trees that th
 `setup_run.py` writes `params_trees.txt` (from `templates/params_trees.txt`, with the box size, cosmology and last output filled in) and `submit_trees.sbatch` into the run directory. The script runs
 
 ```bash
-srun -n <ranks> <path to>/build_trees params_trees.txt     # TODO: confirm the command line and the parallel layout
+srun -n <ranks> <path to>/build_trees params_trees.txt
 ```
 
 from the run directory, because the paths in the parameter file are relative to it.

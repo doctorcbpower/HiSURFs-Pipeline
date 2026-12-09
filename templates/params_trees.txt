@@ -3,6 +3,13 @@ basedir = @RUN_DIR@/
 subhalo_catalogue_path = hbt/XXX/SubSnap_XXX
 subhalo_ids_path       = hbt/XXX/SubSnap_XXX
 subhalo_format = HBT
+# Required by build_trees even though they are ignored for HDF5 input.
+id_size        = 8
+float_size     = 4
+mpart = -1.0
+nsteptrace = 5
+# Maximum number of ranks doing I/O at once.
+nproc_io = @NPROC_IO@
 ifirst = 0
 ilast  = @MAX_INDEX@
 snapnum_file = none

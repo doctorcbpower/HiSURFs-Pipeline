@@ -4,9 +4,10 @@
 # finished every output:
 #   sbatch submit_trees.sbatch
 #
-# TODO: the build_trees command line and its parallel layout are unconfirmed (this step has not been run from
-# this repository). Check the srun line below against the dhalos_trees documentation before use. The reads are
-# of the subhalo catalogues in hbt/, the output is trees/tree.0.hdf5 to tree.<ntreefile-1>.hdf5.
+# build_trees is an MPI program that takes the parameter file as its only argument (dhalos_trees README:
+# `mpirun -np N build_trees parameterfile`). It reads the subhalo catalogues in hbt/ and writes
+# trees/tree.0.hdf5 to tree.<ntreefile-1>.hdf5. The rank count is a guess; check the memory and time of the
+# first run with sacct.
 
 #SBATCH --job-name=trees_@RUN_NAME@
 #SBATCH --account=@ACCOUNT@
@@ -36,5 +37,5 @@ set -u
 
 unset SLURM_MEM_PER_CPU SLURM_MEM_PER_GPU || true
 echo "build_trees: ${SLURM_NTASKS} ranks, started $(date)"
-srun -n "$SLURM_NTASKS" "$EXEC" "$PARAMS"      # TODO: confirm the command line
+srun -n "$SLURM_NTASKS" "$EXEC" "$PARAMS"
 echo "finished $(date)"

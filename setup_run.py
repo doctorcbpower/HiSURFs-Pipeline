@@ -164,6 +164,7 @@ def build_values(cfg, scratch_override=None):
         "TREES_NODES": str(int(res("trees", "nodes", 1))),
         "TREES_RANKS_PER_NODE": str(int(res("trees", "ranks_per_node", 8))),
         "TREES_TIME": res("trees", "time", "04:00:00"),
+        "NPROC_IO": str(min(int(res("trees", "nodes", 1)) * int(res("trees", "ranks_per_node", 8)), 128)),
         # cosmokit
         "COSMOKIT_EXEC": exe("cosmokit"), "MODULES_COSMOKIT": mods("cosmokit"),
         "PK_NMESH": str(nmesh_pk), "PK_NODES": str(int(res("cosmokit", "nodes", 1 if nmesh_pk <= 1024 else 8))),

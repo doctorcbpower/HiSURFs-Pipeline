@@ -9,10 +9,11 @@ run:
 
 # Absolute paths on the machine where the run happens (~ and $HOME are expanded).
 executables:
-  swift:        /scratch/pawsey1164/cpower/L50_N2048/swift_mpi
+  swift:        ~/software/SWIFT/swift_mpi
   hbt:          ~/Codes/HBT-HERONS/build/HBT
-  build_trees:  ~/software/dhalo-trees/build_trees         # TODO: set when the build exists
+  build_trees:  ~/software/dhalos-trees/build/build_trees
   cosmokit:     ~/software/cosmokit/build-mpi/cosmokit
+  imbas_render: ~/software/imbas_renderer/imbas_render     # not used by setup_run.py yet
   monofonic:    ~/software/monofonIC/build/monofonIC       # the MPI build
   python_env:   ~/software/myenv_3.11/bin/activate         # has Snakemake and PyYAML
   # METIS and ParMETIS library directories, which SWIFT needs at run time
@@ -52,7 +53,7 @@ resources:
   ics:   { nodes: 2, time: "01:00:00" }
   swift: { nodes: 2, ranks_per_node: 2, threads: 64, time: "24:00:00" }   # max_run_time is set to time - 1 h
   hbt:   { nodes: 1, time: "01:00:00" }                                   # per chunk
-  trees: { nodes: 1, ranks_per_node: 8, time: "04:00:00" }
+  trees: { nodes: 1, ranks_per_node: 8, time: "04:00:00" }   # a guess: check memory and time on the first run
   cosmokit: { nodes: 1, nmesh: 1024, time: "00:30:00" }
 
 workflow:
