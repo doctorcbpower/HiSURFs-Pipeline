@@ -135,6 +135,7 @@ def build_values(cfg, scratch_override=None):
         "SOFT_FRACTION": g(frac), "SOFT_MPC": g(soft), "SPACING_MPC": g(spacing, 5),
         "MESH_FACTOR": str(mesh_factor), "MESH_SIDE": str(n * mesh_factor),
         "MIN_GROUP_SIZE": str(int(get(cfg, "simulation", "fof_min_group_size", default=20))),
+        "ZERO_RADIATION": "true" if get(cfg, "simulation", "zero_radiation", default=True) else "false",
         "USEMETIS": "1" if get(cfg, "simulation", "use_metis", default=True) else "0",
         "MAX_TOP_LEVEL_CELLS": str(int(get(cfg, "simulation", "max_top_level_cells", default=32))),
         # snapshots
@@ -154,6 +155,9 @@ def build_values(cfg, scratch_override=None):
         # HBT-HERONS, workflow
         "HBT_EXEC": exe("hbt"), "MODULES_HBT": mods("hbt"),
         "HBT_NODES": str(int(res("hbt", "nodes", 1))), "HBT_TIME": res("hbt", "time", "01:00:00"),
+        "SPECTRA_ENABLED": "true" if get(cfg, "spectra", "enabled", default=True) else "false",
+        "SPECTRA_EVERY": str(int(get(cfg, "spectra", "every", default=1))),
+        "MAX_PARALLEL_JOBS": str(int(get(cfg, "workflow", "max_parallel_jobs", default=2))),
         "PRUNE_DRY_RUN": boolean(get(cfg, "workflow", "prune_dry_run", default=True)),
         "PYTHON_ENV": exe("python_env"),
         "ARCHIVE_ENABLED": boolean(get(cfg, "archive", "enabled", default=False)),

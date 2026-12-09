@@ -18,4 +18,8 @@ sbatch --nodes=1 --time=00:30:00 \
 - No shot-noise subtraction. Do not subtract it for initial conditions or other lattice loads, where it drives the spectrum negative (see `ics/README.md`).
 - The box size is read from the snapshot header, which for SWIFT is in Mpc and not Mpc/h, so k comes out in 1/Mpc. Pass `BOXSIZE` to override it, and use the same convention for every box.
 
-The snapshot workflow deletes snapshots that are not kept, so spectra at every output must be measured before pruning (TODO: decide whether that is wanted, and add a rule to `workflow/`). Plots of the spectra for a run go in `runs/<box>/figures/`; the `.pk` files themselves are regenerated and are not tracked by git.
+## In the workflow
+
+The Snakemake workflow measures the spectra itself. The `pk_snapshot` rule submits this script once per snapshot (the `spectra` section of `workflow/config.yaml` sets `enabled`, `every`, the nodes, the time and the mesh), and writes `spectra/pk_NNNN.pk` and `spectra/pk_NNNN.pk.vel` in the run directory. A chunk is pruned only after the spectra of its snapshots exist, because the snapshot is deleted afterwards. If a spectrum job fails, the workflow stops with the snapshots still on disk, and running it again resumes. Spectra jobs run side by side up to `max_parallel_jobs`.
+
+Plots of the spectra for a run go in `runs/<box>/figures/`; the `.pk` files are regenerated and are not tracked by git, but the archive step copies `spectra/` to Acacia.

@@ -18,6 +18,19 @@ keep_last:    true     # ... and also keep the final snapshot (z=@Z_END@)
 # because nothing is written after the final snapshot to show that it is complete.
 swift_done_flag: swift_done
 
+# Power spectra with cosmokit, one Slurm job per snapshot, measured before the snapshot can be pruned.
+# every: 1 measures every output, 10 every tenth. script is relative to the workflow directory.
+spectra:
+  enabled: @SPECTRA_ENABLED@
+  every:   @SPECTRA_EVERY@
+  script:  ../spectra/submit_cosmokit_pk.sbatch
+  nodes:   @PK_NODES@
+  time:    "@PK_TIME@"
+  nmesh:   @PK_NMESH@
+
+# How many Snakemake jobs may run at once (spectra jobs run side by side; HBT chunks are always in order).
+max_parallel_jobs: @MAX_PARALLEL_JOBS@
+
 # Set to true to list what would be deleted without deleting anything.
 prune_dry_run: @PRUNE_DRY_RUN@
 

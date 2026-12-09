@@ -75,7 +75,7 @@ def keep_list(run, max_index, keep_every):
         keep.append(fof_file(run, i))
         if is_kept(i, max_index, keep_every):
             keep.extend(p for p in snap_dir(run, i).rglob("*") if p.is_file())
-    for d in ("hbt", "logs", "workflow"):
+    for d in ("hbt", "logs", "workflow", "spectra"):
         if (run / d).is_dir():
             keep.extend(p for p in (run / d).rglob("*") if p.is_file())
     for pattern in ("*.yml", "*.conf", "output_list.txt", "timesteps.txt",

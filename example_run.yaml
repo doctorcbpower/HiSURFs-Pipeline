@@ -38,6 +38,7 @@ simulation:
   softening_fraction: 0.04  # of the mean particle spacing, comoving throughout (1/25)
   mesh_factor: 2            # gravity mesh = mesh_factor x n_particles per side (the 2048^3 draft used 1)
   fof_min_group_size: 20    # also the minimum subhalo size in HBT-HERONS
+  zero_radiation: true      # monofonIC ZeroRadiation: no radiation in the background, matching SWIFT here (matter + Lambda)
   use_metis: true           # SWIFT DomainDecomposition:usemetis; ParMETIS failed on a 2-rank test (false uses ParMETIS)
   # max_top_level_cells: 32
   # restart_delta_hours: 6
@@ -57,7 +58,12 @@ resources:
   trees: { nodes: 1, ranks_per_node: 8, time: "04:00:00" }   # a guess: check memory and time on the first run
   cosmokit: { nodes: 1, nmesh: 1024, time: "00:30:00" }
 
+spectra:                    # cosmokit power spectrum of each snapshot, measured before it is pruned
+  enabled: true
+  every: 1                  # 1 = every output, 10 = every tenth
+
 workflow:
+  max_parallel_jobs: 2      # Snakemake jobs at once (spectra jobs run side by side; HBT chunks stay in order)
   prune_dry_run: true       # first pass: list what would be deleted, delete nothing
   ntreefile: 64
 

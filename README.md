@@ -24,13 +24,12 @@ Run a dark-matter-only N-body simulation on Setonix and turn it into merger tree
    cd $RUN/workflow && snakemake -n && sbatch run_snakemake.sbatch   # HBT-HERONS and pruning, while SWIFT is still writing
    ```
 
-   The workflow starts with `prune_dry_run: true`. When the dry run lists only the snapshots you expect to lose, remove `flags/prune_*.done`, set it to false and start the driver again. With `archive.enabled` set, the workflow copies the products to Acacia when the run has finished.
+   The workflow also measures a cosmokit power spectrum of each snapshot (`spectra` in its config) before the snapshot can be pruned. It starts with `prune_dry_run: true`. When the dry run lists only the snapshots you expect to lose, remove `flags/prune_*.done`, set it to false and start the driver again. With `archive.enabled` set, the workflow copies the products to Acacia when the run has finished.
 
-5. Merger trees (`trees/README.md`) and power spectra (`spectra/README.md`).
+5. Merger trees (`trees/README.md`). Power spectra are made by the workflow in step 4 (`spectra/README.md`); to measure one by hand, use `spectra/submit_cosmokit_pk.sbatch`.
 
    ```bash
    cd $RUN && sbatch submit_trees.sbatch
-   cd $RUN/spectra && sbatch --export=ALL,INPUT=<snapshot.hdf5> submit_cosmokit_pk.sbatch
    ```
 
 6. Record the run in `runs/<box>/`: the config YAML, the `swift_parameters_as_run.txt` that SWIFT wrote, a `RUN.md`, and plots in `figures/`.
@@ -46,7 +45,7 @@ The YAML has six parts:
 - `simulation`: box size in Mpc/h, particles per dimension, start and end redshift, seed, cosmology (h, Omega_m, Omega_b, sigma_8, n_s), softening fraction, mesh factor, the minimum FoF group size and whether SWIFT uses METIS rather than ParMETIS for its domain decomposition.
 - `snapshots`: the first output redshift, the cadence, how many full snapshots to keep, and how many outputs HBT-HERONS handles per job.
 - `resources`: nodes, ranks, threads and wall time for each step. Only the node counts for the initial conditions and SWIFT are required.
-- `workflow` and `archive`: whether the first pruning pass is a dry run, the number of tree files, and the Acacia copy.
+- `spectra`, `workflow` and `archive`: whether cosmokit measures a power spectrum of each snapshot (and how often), how many Snakemake jobs run at once, whether the first pruning pass is a dry run, the number of tree files, and the Acacia copy.
 
 These are derived from it, so they cannot disagree between files:
 

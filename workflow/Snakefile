@@ -5,6 +5,8 @@
 #   1. hbt_chunk:   run HBT-HERONS on `chunk_size` snapshots at a time, in order.
 #   2. prune_chunk: once a chunk has been analysed, delete the full snapshots that are not being kept.
 #                   FoF catalogues (fof_output_NNNN.hdf5) and the HBT catalogues are never touched.
+#   2b. pk_snapshot: optional (spectra.enabled in config.yaml). Measure the power spectrum of each snapshot with
+#                   cosmokit before it can be pruned: prune_chunk waits for the spectra of its chunk.
 #   3. archive:     optional (archive.enabled in config.yaml). Once every chunk has been analysed and
 #                   pruned, copy the keep-list to Acacia with rclone and check it, via tools/archive_and_clean.py.
 #
@@ -27,7 +29,8 @@ MAXIDX = config["max_index"]
 N_CHUNKS = MAXIDX // CHUNK + 1            # the last chunk may be shorter than CHUNK
 
 wildcard_constraints:
-    k = r"\d+"
+    k = r"\d+",
+    i = r"\d+",
 
 
 def chunk_range(k):
@@ -59,6 +62,16 @@ def keep_snapshot(i):
 
 
 READY = [k for k in range(N_CHUNKS) if chunk_ready(k)]
+
+# Power spectra (off unless spectra.enabled): one cosmokit job per snapshot, for every `every`-th output.
+SPEC       = config.get("spectra", {})
+SPEC_ON    = SPEC.get("enabled", False)
+SPEC_EVERY = int(SPEC.get("every", 1))
+
+
+def want_pk(i):
+    """True if a spectrum is to be measured for snapshot i."""
+    return SPEC_ON and i % SPEC_EVERY == 0
 
 # Archiving to Acacia (off unless archive.enabled). It only becomes a target once every chunk is ready,
 # i.e. the run has finished. Unless archive.execute is true it is a dry run, which writes a different flag
@@ -116,9 +129,44 @@ rule hbt_chunk:
         """
 
 
+rule pk_snapshot:
+    """Power spectrum (and velocity spectra) of one snapshot with cosmokit, as its own Slurm job."""
+    output:
+        flag = "flags/pk_{i}.done",
+    params:
+        infile = lambda w: snap_file(int(w.i)),
+        out    = lambda w: os.path.join(RUN, "spectra", f"pk_{int(w.i):04d}"),
+        script = SPEC.get("script", "../spectra/submit_cosmokit_pk.sbatch"),
+        nodes  = SPEC.get("nodes", 1),
+        time   = SPEC.get("time", "02:00:00"),
+        nmesh  = SPEC.get("nmesh", 1024),
+    log:
+        "logs/pk_{i}.log"
+    shell:
+        r"""
+        mkdir -p logs flags {RUN}/spectra
+        # Same pattern as hbt_chunk: the sbatch result is judged from the sacct record, and the spectrum
+        # file must exist and be non-empty. A snapshot is only measured once it is complete (see chunk_ready).
+        JOBID=$(env -u SLURM_MEM_PER_CPU -u SLURM_MEM_PER_GPU -u SLURM_MEM_PER_NODE \
+                sbatch --parsable --wait --nodes={params.nodes} --time={params.time} \
+                --export=ALL,INPUT={params.infile},OUT={params.out},NMESH={params.nmesh} {params.script}) || true
+        sacct -j "$JOBID" --format=JobID,JobName,State,Elapsed,NNodes,MaxRSS,ExitCode > {log}
+        grep -q COMPLETED {log}
+        test -s {params.out}.pk
+        touch {output.flag}
+        """
+
+
+def prune_inputs(wildcards):
+    """A chunk is pruned once its HBT catalogues exist and, if spectra are wanted, its spectra are measured."""
+    files = [f"flags/hbt_{wildcards.k}.done"]
+    files += [f"flags/pk_{i:04d}.done" for i in chunk_range(int(wildcards.k)) if want_pk(i)]
+    return files
+
+
 rule prune_chunk:
     input:
-        "flags/hbt_{k}.done",
+        prune_inputs,
     output:
         flag = "flags/prune_{k}.done",
     run:
