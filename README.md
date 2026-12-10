@@ -49,10 +49,13 @@ The YAML has six parts:
 - `resources`: nodes, ranks, threads and wall time for each step. Only the node counts for the initial conditions and SWIFT are required.
 - `render`, `spectra`, `workflow` and `archive`: whether imbas_renderer projects each snapshot (mode, cadence, views), whether cosmokit measures a power spectrum of each snapshot (and how often), how many Snakemake jobs run at once, whether the first pruning pass is a dry run, the number of tree files, and the Acacia copy.
 
-These are derived from it, so they cannot disagree between files:
+We make a few assumptions:
 
-- The universe is flat, so Omega_lambda is 1 minus Omega_m and Omega_cdm is Omega_m minus Omega_b. The start and end scale factors come from the redshifts, and the particle mass from Omega_m, the box and the particle number.
-- The comoving softening is the softening fraction times the mean spacing, box / (particles x h) in Mpc (a fraction of 0.04 is 1/25). The gravity mesh is the mesh factor times the particle number. The physical softening cap equals the comoving softening, so it stays comoving for the whole run.
+- The universe is flat, so Omega_lambda is 1 minus Omega_m and Omega_cdm is Omega_m minus Omega_b.
+- The start and end scale factors come from the redshifts, and the particle mass from Omega_m, the box and the particle number.
+- The comoving softening is the softening fraction times the mean spacing, box / (particles x h) in Mpc (a fraction of 0.04 is 1/25).
+- The gravity mesh is the mesh factor times the particle number.
+- The physical softening cap equals the comoving softening, so it stays comoving for the whole run.
 - The output list is uniform in cosmic time. Each entry of `snapshots.segments` is a redshift reached and a spacing in Myr, and the last step of each segment is shortened to land on the segment's end. The number of outputs gives `max_index`, which sets the SWIFT final-snapshot flag, the HBT-HERONS `MaxSnapshotIndex`, the Snakemake settings and the last tree input. `redshift_list.txt` for the tree code is made from the same list.
 - SWIFT's `max_run_time` is the wall time minus one hour, so it stops cleanly and writes restart files.
 
