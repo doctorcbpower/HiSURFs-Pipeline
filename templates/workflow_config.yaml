@@ -28,6 +28,21 @@ spectra:
   time:    "@PK_TIME@"
   nmesh:   @PK_NMESH@
 
+# Projected images with imbas_renderer in layers mode (one Slurm job per view and snapshot). The jobs write float grids
+# (surface density and, for dark matter, velocity dispersion) to <run>/render/<view>/grid_NNNN.hdf5, not coloured images;
+# colour map, density limits and gamma are applied later in analysis/render_frames.ipynb, with one set of limits for a
+# whole movie. mode: inrun renders alongside the run and delays pruning of a snapshot until its grids exist;
+# mode: post leaves rendering out of the default targets: run `snakemake render_all` afterwards, which renders the
+# snapshots that are still on disk (the kept ones, once pruning has run).
+# Each view is a set of imbas_renderer options, passed as -key value. Lengths are in Mpc (SWIFT's units).
+render:
+  enabled: @RENDER_ENABLED@
+  mode:    @RENDER_MODE@
+  every:   @RENDER_EVERY@           # render every this-many outputs (a movie needs a regular spacing in time)
+  script:  submit_imbas_render.sbatch
+  time:    "@RENDER_TIME@"          # per job
+@RENDER_VIEWS@
+
 # How many Snakemake jobs may run at once (spectra jobs run side by side; HBT chunks are always in order).
 max_parallel_jobs: @MAX_PARALLEL_JOBS@
 

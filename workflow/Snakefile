@@ -7,6 +7,12 @@
 #                   FoF catalogues (fof_output_NNNN.hdf5) and the HBT catalogues are never touched.
 #   2b. pk_snapshot: optional (spectra.enabled in config.yaml). Measure the power spectrum of each snapshot with
 #                   cosmokit before it can be pruned: prune_chunk waits for the spectra of its chunk.
+#   2c. render_snapshot: optional (render.enabled in config.yaml). Project a snapshot with imbas_renderer in layers
+#                   mode, which writes float grids (surface density and a second quantity), not coloured images,
+#                   so colour maps and limits are chosen later in analysis/render_frames.ipynb. Two modes:
+#                     render.mode: inrun  rendered alongside the run, before the snapshot can be pruned
+#                     render.mode: post   not part of the default targets; run `snakemake render_all` afterwards,
+#                                         on whatever snapshots are still on disk
 #   3. archive:     optional (archive.enabled in config.yaml). Once every chunk has been analysed and
 #                   pruned, copy the keep-list to Acacia with rclone and check it, via tools/archive_and_clean.py.
 #
@@ -31,6 +37,7 @@ N_CHUNKS = MAXIDX // CHUNK + 1            # the last chunk may be shorter than C
 wildcard_constraints:
     k = r"\d+",
     i = r"\d+",
+    v = r"[A-Za-z0-9_]+",
 
 
 def chunk_range(k):
@@ -72,6 +79,30 @@ SPEC_EVERY = int(SPEC.get("every", 1))
 def want_pk(i):
     """True if a spectrum is to be measured for snapshot i."""
     return SPEC_ON and i % SPEC_EVERY == 0
+
+
+# Rendering with imbas_renderer (off unless render.enabled). Layers mode writes physical grids, one HDF5 file per
+# view and snapshot, in <run>/render/<view>/grid_NNNN.hdf5. Each entry of render.views is a set of imbas_renderer
+# options (xc, yc, zc, lbox, depth, image_size, layer_ngb, spin, tilt, ...), written to the command line as -key value.
+REND       = config.get("render", {})
+REND_ON    = REND.get("enabled", False)
+REND_MODE  = REND.get("mode", "inrun")
+REND_EVERY = int(REND.get("every", 1))
+REND_VIEWS = REND.get("views", {})
+
+
+def want_render(i):
+    """True if snapshot i is rendered while the run is going (and so must be rendered before it is pruned)."""
+    return REND_ON and REND_MODE == "inrun" and i % REND_EVERY == 0
+
+
+def render_grid(view, i):
+    return os.path.join(RUN, "render", view, f"grid_{int(i):04d}.hdf5")
+
+
+def view_args(view):
+    """imbas_renderer options of one view, as a command-line string."""
+    return " ".join(f"-{k} {v}" for k, v in REND_VIEWS[view].items())
 
 # Archiving to Acacia (off unless archive.enabled). It only becomes a target once every chunk is ready,
 # i.e. the run has finished. Unless archive.execute is true it is a dry run, which writes a different flag
@@ -157,10 +188,60 @@ rule pk_snapshot:
         """
 
 
+rule render_snapshot:
+    """One view of one snapshot with imbas_renderer (layers mode), as its own Slurm job."""
+    output:
+        flag = "flags/render_{v}_{i}.done",
+    params:
+        infile = lambda w: snap_file(int(w.i)),
+        grid   = lambda w: render_grid(w.v, w.i),
+        args   = lambda w: view_args(w.v),
+        argsfile = lambda w: render_grid(w.v, w.i) + ".args",
+        script = REND.get("script", "submit_imbas_render.sbatch"),
+        time   = REND.get("time", "00:30:00"),
+    log:
+        "logs/render_{v}_{i}.log"
+    shell:
+        r"""
+        mkdir -p logs flags $(dirname {params.grid})
+        # The view options go through a file: sbatch --export splits on commas, and image_size is "nx,ny".
+        echo "{params.args}" > {params.argsfile}
+        # Same pattern as pk_snapshot: success is judged from the sacct record and from the grid file existing
+        # (the job writes it under a temporary name and renames it when finished).
+        JOBID=$(env -u SLURM_MEM_PER_CPU -u SLURM_MEM_PER_GPU -u SLURM_MEM_PER_NODE \
+                sbatch --parsable --wait --time={params.time} \
+                --export=ALL,INPUT={params.infile},OUT={params.grid},ARGS_FILE={params.argsfile} {params.script}) || true
+        sacct -j "$JOBID" --format=JobID,JobName,State,Elapsed,NNodes,MaxRSS,ExitCode > {log}
+        grep -q COMPLETED {log}
+        test -s {params.grid}
+        touch {output.flag}
+        """
+
+
+def render_all_inputs(wildcards):
+    """Post-processing mode: every view of every snapshot on disk (every render.every-th) that is complete."""
+    out = []
+    for i in range(MAXIDX + 1):
+        if i % REND_EVERY or not os.path.exists(snap_file(i)):
+            continue
+        # a snapshot is complete once the next one exists (or, for the last, once the run has finished)
+        done = os.path.exists(snap_file(i + 1)) if i < MAXIDX else os.path.exists(os.path.join(RUN, config["swift_done_flag"]))
+        if done:
+            out += [f"flags/render_{v}_{i:04d}.done" for v in REND_VIEWS]
+    return out
+
+
+rule render_all:
+    """Post-processing target: snakemake render_all"""
+    input:
+        render_all_inputs,
+
+
 def prune_inputs(wildcards):
-    """A chunk is pruned once its HBT catalogues exist and, if spectra are wanted, its spectra are measured."""
+    """A chunk is pruned once its HBT catalogues exist and, if wanted, its spectra are measured and its snapshots rendered."""
     files = [f"flags/hbt_{wildcards.k}.done"]
     files += [f"flags/pk_{i:04d}.done" for i in chunk_range(int(wildcards.k)) if want_pk(i)]
+    files += [f"flags/render_{v}_{i:04d}.done" for i in chunk_range(int(wildcards.k)) if want_render(i) for v in REND_VIEWS]
     return files
 
 

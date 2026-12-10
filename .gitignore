@@ -21,3 +21,7 @@ swift_done
 # python
 __pycache__/
 *.pyc
+
+# rendering: frames and movies made from the grids
+frames/
+*.mp4

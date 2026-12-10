@@ -39,6 +39,7 @@ DEFAULT_MODULES = {
     "cosmokit": "PrgEnv-gnu cray-fftw cray-hdf5-parallel",
     "monofonic": "PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8",
     "trees":    "PrgEnv-gnu cray-hdf5-parallel",
+    "imbas":    "hdf5/1.14.5-parallel-api-v112",      # as in imbas_renderer/scripts/setonix/env.sh; check with `module avail`
 }
 
 
@@ -123,6 +124,26 @@ def build_values(cfg, scratch_override=None):
     mods = lambda key: get(cfg, "modules", key, default=DEFAULT_MODULES[key])
     boolean = lambda v: "true" if v else "false"
 
+    # Rendering. With no render.views given, one view of the whole box (SWIFT's box is in Mpc, not Mpc/h), a slab
+    # `depth` thick along the line of sight, centred on the box.
+    box_mpc = box / h
+    views = get(cfg, "render", "views") or {
+        "full_box": {"xc": g(box_mpc / 2), "yc": g(box_mpc / 2), "zc": g(box_mpc / 2), "lbox": g(box_mpc),
+                     "depth": g(min(box_mpc, 10.0)), "image_size": "2048,2048", "layer_ngb": 64}}
+    def yaml_value(x):
+        """Numbers bare, anything else (such as the pair "2048,2048") quoted."""
+        try:
+            float(x)
+            return str(x)
+        except ValueError:
+            return '"' + str(x) + '"'
+    views_yaml = "  views:\n" + "".join(
+        f"    {name}: {{" + ", ".join(f"{k}: {yaml_value(x)}" for k, x in opts.items()) + "}\n"
+        for name, opts in views.items())
+    render_mode = str(get(cfg, "render", "mode", default="inrun"))
+    if render_mode not in ("inrun", "post"):
+        sys.exit("error: render.mode must be 'inrun' or 'post'")
+
     vals = {
         "RUN_NAME": name, "RUN_DIR": str(run_dir),
         "ACCOUNT": need(cfg, "run", "account"), "PARTITION": get(cfg, "run", "partition", default="work"),
@@ -163,6 +184,14 @@ def build_values(cfg, scratch_override=None):
         "ARCHIVE_ENABLED": boolean(get(cfg, "archive", "enabled", default=False)),
         "ARCHIVE_REMOTE": get(cfg, "archive", "remote", default="TODO:bucket/" + name),
         "ARCHIVE_EXECUTE": boolean(get(cfg, "archive", "execute", default=False)),
+        # rendering (imbas_renderer, layers mode)
+        "RENDER_ENABLED": boolean(get(cfg, "render", "enabled", default=False)),
+        "RENDER_MODE": render_mode,
+        "RENDER_EVERY": str(int(get(cfg, "render", "every", default=1))),
+        "RENDER_TIME": res("render", "time", "00:30:00"),
+        "RENDER_CPUS": str(int(res("render", "cpus", 32))), "RENDER_MEM": str(res("render", "mem", "58G")),
+        "RENDER_VIEWS": views_yaml.rstrip("\n"),
+        "IMBAS_EXEC": exe("imbas_render"), "MODULES_IMBAS": mods("imbas"),
         # trees
         "BUILD_TREES_EXEC": exe("build_trees"), "MODULES_TREES": mods("trees"),
         "NTREEFILE": str(int(get(cfg, "workflow", "ntreefile", default=64))),
@@ -252,11 +281,16 @@ Anything marked UNSET_ below is an executable that was not in the config; set it
 
        cd {r} && sbatch submit_trees.sbatch
 
-5. Power spectra of a snapshot.
+5. Projected images (imbas_renderer, layers mode). Set `render.enabled: true` in `workflow/config.yaml`. With
+   `mode: inrun` the driver in step 3 renders each snapshot before it can be pruned. With `mode: post` run, after the
+   run, `cd {r}/workflow && snakemake render_all` (add `-n` first). The grids are in `{r}/render/<view>/`; copy them to
+   your laptop and colour them with `analysis/render_frames.ipynb`.
+
+6. Power spectra of a snapshot.
 
        cd {r}/spectra && sbatch --export=ALL,INPUT={r}/snapshots/snap_NNNN/snap_NNNN.hdf5 submit_cosmokit_pk.sbatch
 
-6. Archive to Acacia (also done by the workflow when `archive.enabled` is true in `workflow/config.yaml`).
+7. Archive to Acacia (also done by the workflow when `archive.enabled` is true in `workflow/config.yaml`).
 
        python3 {r}/workflow/tools/archive_and_clean.py --run-dir {r} --remote {v['ARCHIVE_REMOTE']} --max-index {v['MAX_INDEX']}
 """
@@ -298,6 +332,7 @@ def main():
     w.write(wf / "config.yaml", render("workflow_config.yaml", v))
     w.write(wf / "run_snakemake.sbatch", render("run_snakemake.sbatch", v), True)
     w.write(wf / "submit_hbt_chunk.sbatch", render("submit_hbt_chunk.sbatch", v), True)
+    w.write(wf / "submit_imbas_render.sbatch", render("submit_imbas_render.sbatch", v), True)
     w.copy(REPO / "workflow" / "Snakefile", wf / "Snakefile")
     for tool in sorted((REPO / "workflow" / "tools").glob("*.py")):
         w.copy(tool, wf / "tools" / tool.name)
