@@ -96,4 +96,4 @@ runs/           one folder per run: parameters, RUN.md, figures
 docs/           HOWTO: building the software and the details of each step
 ```
 
-Data are not in git. Masses are in M_sun/h and lengths in Mpc/h unless a label says otherwise.
+Masses are in M_sun/h and lengths in Mpc/h unless a label says otherwise.
