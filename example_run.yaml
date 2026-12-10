@@ -1,27 +1,10 @@
-# Run configuration for setup_run.py:   python3 setup_run.py example_run.yaml
+# Run configuration for setup_run.py:   python3 setup_run.py example_run.yaml     # site settings: see site.example.yaml
 # This one describes L50_N512. Make a copy for a new run and change the values.
 
 run:
   name: L50_N512                          # run directory is <scratch_dir>/<name>
-  scratch_dir: /scratch/pawsey1164/cpower
-  account: pawsey1164
-  partition: work
-
-# Absolute paths on the machine where the run happens (~ and $HOME are expanded).
-executables:
-  swift:        ~/software/SWIFT/swift_mpi
-  hbt:          ~/Codes/HBT-HERONS/build/HBT
-  build_trees:  ~/software/dhalos-trees/build/build_trees
-  cosmokit:     ~/software/cosmokit/build-mpi/cosmokit
-  imbas_render: ~/software/imbas_renderer/imbas_renderer   # layers-mode renders (workflow render step)
-  monofonic:    ~/software/monofonIC/build/monofonIC       # the MPI build
-  python_env:   ~/software/myenv_3.11/bin/activate         # has Snakemake and PyYAML
-  # METIS and ParMETIS library directories, which SWIFT needs at run time
-  parmetis_lib: /software/setonix/2026.11/software/linux-sles15-zen3/gcc-14.2.0/parmetis-4.0.3-yz744pzkuuxel33ehadp3m5uhknh2gm4/lib
-  metis_lib:    /software/setonix/2026.11/software/linux-sles15-zen3/gcc-14.2.0/metis-5.1.0-iejshytctboxbbp3afdizj5jacm5joyn/lib
-
-# modules:     # optional: replace the module list of a step (swift, hbt, cosmokit, monofonic, trees)
-#   swift: PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8
+  # scratch_dir, account, partition, the executables and the modules come from site.yaml (see site.example.yaml).
+  # Any of them can also be set here, and then wins over the site file.
 
 simulation:
   box_size: 50.0            # Mpc/h
@@ -76,7 +59,7 @@ workflow:
   prune_dry_run: true       # first pass: list what would be deleted, delete nothing
   ntreefile: 64
 
-archive:                    # copy to Acacia when the run has finished (workflow/tools/archive_and_clean.py)
+archive:                    # copy to the archive remote when the run has finished (workflow/tools/archive_and_clean.py)
   enabled: false
-  remote: "pawsey1164:TODO-bucket/L50_N512"
+  # remote: "<rclone remote>:<bucket>/L50_N512"   # default: archive.remote_base from site.yaml + the run name
   execute: false            # false = dry run

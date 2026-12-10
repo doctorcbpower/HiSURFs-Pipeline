@@ -9,7 +9,7 @@
 # afterwards, in analysis/render_frames.ipynb, with the same limits for every frame of a movie.
 #
 # Layers mode runs on one MPI task with OpenMP, so a single task with the cores of one node is used.
-# Build imbas_renderer once on a login node (its README; scripts/setonix/build.sh) with the modules below.
+# Build imbas_renderer once on a login node (its README and scripts/ folder) with the modules below.
 
 #SBATCH --job-name=imbas_render
 #SBATCH --account=@ACCOUNT@

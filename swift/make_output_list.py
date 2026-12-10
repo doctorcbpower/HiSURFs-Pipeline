@@ -8,7 +8,7 @@ segment is shortened so that the segment boundary is hit exactly. The default re
 Cosmology is flat LCDM, matter plus Lambda only. Radiation is ignored, which is fine here because the times
 are only used to set the spacing. For a flat universe the cosmic time has a closed form,
     t(a) = 2 / (3 H0 sqrt(OL)) * asinh( sqrt(OL/Om) * a^1.5 ),
-so this needs only the standard library (it runs on a bare Python on Setonix).
+so this needs only the standard library (it runs on a bare Python on a login node).
 
 Command line (writes output_list.txt, and redshift_list.txt for the tree code, in the current directory):
     python3 make_output_list.py                              # SURFS cosmology, Hi-SURFS cadence

@@ -2,15 +2,15 @@
 # Run HBT-HERONS on the outputs START..END (called by the Snakefile through `sbatch --wait`).
 # The Snakefile sets START, END, --nodes and --time on the sbatch command line.
 #
-# Layout: hybrid MPI + OpenMP, 2 ranks per node (one per socket), 64 threads each. The ranks must not
-# be pinned to fewer cores than there are OpenMP threads, hence --cpu-bind=cores with 64 cores per rank.
+# Layout: hybrid MPI + OpenMP, @NODE_RANKS@ ranks per node and @NODE_THREADS@ threads each (node: in the site file). The ranks
+# must not be pinned to fewer cores than there are OpenMP threads, hence --cpu-bind=cores with that many cores per rank.
 
 #SBATCH --job-name=hbt_chunk
 #SBATCH --account=@ACCOUNT@
 #SBATCH --partition=@PARTITION@
 #SBATCH --nodes=@HBT_NODES@
-#SBATCH --ntasks-per-node=2
-#SBATCH --cpus-per-task=64
+#SBATCH --ntasks-per-node=@NODE_RANKS@
+#SBATCH --cpus-per-task=@NODE_THREADS@
 #SBATCH --exclusive
 #SBATCH --time=@HBT_TIME@
 #SBATCH --output=logs/hbt_%j.out

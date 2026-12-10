@@ -25,7 +25,7 @@ The script restarts from `restart/*.rst` if they exist. SWIFT stops cleanly befo
 
 ## Things to know
 
-- The record of what ran is the `swift_parameters_as_run.txt` that SWIFT writes; keep it in `runs/<box>/`.
+- The record of what ran is the `swift_parameters_as_run.txt` that SWIFT writes; keep it with your records of the run.
 - Keep the first lines of each log. The banner records the version, revision and configure options.
 - Softening is 1/25 of the mean particle spacing, comoving throughout; the gravity mesh is twice the particle grid.
-- Build instructions are in `docs/HOWTO.md`, section 3. The performance of a finished run is measured with `workflow/tools/perf_report.py`.
+- Build SWIFT with MPI, parallel HDF5, FOF, METIS or ParMETIS and the mesh gravity solver (`docs/SETUP.md`). The performance of a finished run is measured with `workflow/tools/perf_report.py`.

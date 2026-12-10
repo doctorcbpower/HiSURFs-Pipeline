@@ -9,15 +9,15 @@
 #
 # Choosing the number of nodes: the memory needed grows with the number of grid cells, which is 64 times
 # larger at 2048^3 than at 512^3. Take the peak memory of the 512^3 job (sacct -j <jobid> --format=JobID,MaxRSS,Elapsed),
-# multiply by 64, add a margin, and divide by roughly 200 GB per node. Round up, and prefer a node count
+# multiply by 64, add a margin, and divide by the usable memory per node. Round up, and prefer a node count
 # that divides 2048 evenly between the MPI ranks.
 
 #SBATCH --job-name=ics_@RUN_NAME@
 #SBATCH --account=@ACCOUNT@
 #SBATCH --partition=@PARTITION@
 #SBATCH --nodes=@IC_NODES@
-#SBATCH --ntasks-per-node=2        # one rank per socket
-#SBATCH --cpus-per-task=64         # OpenMP threads per rank
+#SBATCH --ntasks-per-node=@NODE_RANKS@
+#SBATCH --cpus-per-task=@NODE_THREADS@
 #SBATCH --exclusive
 #SBATCH --time=@IC_TIME@
 #SBATCH --output=logs/monofonIC_%j.out

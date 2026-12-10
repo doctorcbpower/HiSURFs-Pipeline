@@ -14,7 +14,7 @@
 #                     render.mode: post   not part of the default targets; run `snakemake render_all` afterwards,
 #                                         on whatever snapshots are still on disk
 #   3. archive:     optional (archive.enabled in config.yaml). Once every chunk has been analysed and
-#                   pruned, copy the keep-list to Acacia with rclone and check it, via tools/archive_and_clean.py.
+#                   pruned, copy the keep-list to the archive remote with rclone and check it, via tools/archive_and_clean.py.
 #
 # Because SWIFT is still writing while this runs, the set of chunks to process is worked out from the
 # files that exist when Snakemake starts. Run Snakemake again (run_snakemake.sbatch does this in a loop)
@@ -104,7 +104,7 @@ def view_args(view):
     """imbas_renderer options of one view, as a command-line string."""
     return " ".join(f"-{k} {v}" for k, v in REND_VIEWS[view].items())
 
-# Archiving to Acacia (off unless archive.enabled). It only becomes a target once every chunk is ready,
+# Archiving to the archive remote (off unless archive.enabled). It only becomes a target once every chunk is ready,
 # i.e. the run has finished. Unless archive.execute is true it is a dry run, which writes a different flag
 # so that a later real run is not skipped.
 ARC     = config.get("archive", {})
@@ -277,7 +277,7 @@ rule prune_chunk:
 
 
 rule archive:
-    """Copy the keep-list (FoF, HBT, kept snapshots, logs, parameter files) to Acacia and verify it."""
+    """Copy the keep-list (FoF, HBT, kept snapshots, logs, parameter files) to the archive remote and verify it."""
     input:
         expand("flags/prune_{k:03d}.done", k=range(N_CHUNKS)),
     output:

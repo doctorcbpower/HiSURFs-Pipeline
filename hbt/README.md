@@ -15,7 +15,7 @@ In normal use it is run by the Snakemake workflow (`workflow/`), five outputs at
 srun --cpu-bind=cores -n 2 -c 64 HBT <config> <start> <end>
 ```
 
-on one node, with 2 MPI ranks and 64 OpenMP threads each. By hand, `runs/L50_N2048/submit_hbt_L50N2048.sbatch` runs the whole range as one job.
+on one node, with the ranks and threads per node from the `node:` block of the site file. By hand, `templates/submit_hbt_chunk.sbatch` with `START` and `END` set runs a range as one job.
 
 ## Configuration
 
@@ -25,4 +25,4 @@ on one node, with 2 MPI ranks and 64 OpenMP threads each. By hand, `runs/L50_N20
 
 - Outputs must be run in order, because each catalogue builds on the previous one. When restarting from an earlier output, delete the later catalogues first, otherwise the tracks mix and the trees are invalid.
 - Ranks must not be pinned to fewer cores than there are OpenMP threads.
-- Build instructions and the CMake options are in `docs/HOWTO.md`, section 4.
+- Build HBT-HERONS as its own documentation says, with the modules the job script loads (`docs/SETUP.md`).

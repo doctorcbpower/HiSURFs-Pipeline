@@ -52,5 +52,5 @@ Two styles are provided, as in imbas_renderer's `colour_layers.py`: `density`, a
 ## Before the first real run
 
 - `executables.imbas_render` must point at the `imbas_renderer` binary you built (`~/software/imbas_renderer/imbas_renderer` in the example).
-- The modules in `submit_imbas_render.sbatch` (`hdf5/1.14.5-parallel-api-v112` by default, copied from imbas_renderer's `scripts/setonix/env.sh`) must match the build. This has not been run on Setonix: try one `snakemake flags/render_full_box_0100.done` first and read `logs/render_*.err`.
+- The modules in `submit_imbas_render.sbatch` (from the `imbas` entry of `modules` in the site file) must match the build. This has not been run on a cluster yet: try one `snakemake flags/render_full_box_0100.done` first and read `logs/render_*.err`.
 - The workflow logic (which snapshots are rendered and when pruning waits for them) has been checked with `snakemake -n` and with a stand-in `sbatch`, not with real jobs.

@@ -1,0 +1,38 @@
+# Site settings: where things live on the machine that runs the simulation (account, scratch, executables, modules).
+# Copy this to site.yaml (or ~/.config/hisurfs/site.yaml, or point $HISURFS_SITE at it) and fill it in. site.yaml is
+# git-ignored, so none of this ends up in the repository. setup_run.py puts it under the run YAML; a value in the run
+# YAML wins. Paths: ~ and $HOME are expanded.
+
+run:
+  scratch_dir: /path/to/scratch/<project>/<user>      # the run goes in <scratch_dir>/<run name>
+  account: <slurm account>
+  partition: <partition>
+
+executables:
+  swift:        ~/software/SWIFT/swift_mpi
+  hbt:          ~/software/HBT-HERONS/build/HBT
+  build_trees:  ~/software/dhalos-trees/build/build_trees
+  cosmokit:     ~/software/cosmokit/build-mpi/cosmokit
+  imbas_render: ~/software/imbas_renderer/imbas_renderer
+  monofonic:    ~/software/monofonIC/build/monofonIC
+  python_env:   ~/software/<venv>/bin/activate        # has Snakemake and PyYAML
+  # METIS and ParMETIS library directories, which SWIFT needs at run time
+  parmetis_lib: /path/to/parmetis/lib
+  metis_lib:    /path/to/metis/lib
+
+# How a node is used by the MPI + OpenMP steps: ranks per node (usually one per socket) and OpenMP threads per rank.
+node:
+  ranks_per_node: 2
+  threads_per_rank: 64
+
+# Modules each step loads (all steps are needed; the build and the run must use the same ones).
+modules:
+  swift:     <module list>
+  hbt:       <module list>
+  cosmokit:  <module list>
+  monofonic: <module list>
+  trees:     <module list>
+  imbas:     <module list>
+
+archive:
+  remote_base: "<rclone remote>:<bucket>"             # the run name is added: <remote_base>/<name>

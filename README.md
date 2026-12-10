@@ -1,14 +1,18 @@
 # HiSURFs_Pipeline
 
-Run a dark-matter-only N-body simulation on Setonix and turn it into merger trees: monofonIC for initial conditions, SWIFT with inline friends-of-friends, HBT-HERONS for subhalo catalogues, dhalos_trees for merger trees, cosmokit for power spectra.
+A pipeline set up for running large dark-matter-only box simulations on a Slurm cluster and turning them into merger trees: monofonIC for initial conditions, SWIFT with inline friends-of-friends, HBT-HERONS for subhalo catalogues, dhalos_trees for merger trees, cosmokit for power spectra.
+
+## Machine settings
+
+Nothing in this repository is specific to one machine. The Slurm account and partition, scratch directory, node layout (ranks per node, threads per rank), module lists, executable paths and archive remote are read from a site file that you keep outside the repository. Start from `site.example.yaml`; `docs/SETUP.md` explains where `setup_run.py` looks for it and how to keep one per machine.
 
 ## Quickstart
 
-1. Build the software once: SWIFT, HBT-HERONS, dhalos_trees, cosmokit, monofonIC, and a Python environment with Snakemake and PyYAML. See `docs/HOWTO.md`.
+1. Build the software once: SWIFT, HBT-HERONS, dhalos_trees, cosmokit, monofonIC, and a Python environment with Snakemake and PyYAML. See `docs/SETUP.md`.
 
-2. Describe the run. Copy `example_run.yaml` and set the scratch directory, the paths to the executables, and the run parameters: box size, resolution, cosmology, snapshot cadence and node counts.
+2. Describe the machine and the run. Copy `site.example.yaml` to `site.yaml` (or `~/.config/hisurfs/site.yaml`) and fill in your Slurm account, scratch directory, executable paths and archive remote; `site.yaml` is git-ignored, so nothing site-specific is committed. Then copy `example_run.yaml` and set the run parameters: box size, resolution, cosmology, snapshot cadence and node counts. A value in the run YAML overrides the site file.
 
-3. Generate the run directory, on Setonix, from a checkout of this repository.
+3. Generate the run directory, on the cluster, from a checkout of this repository.
 
    ```bash
    python3 setup_run.py my_run.yaml            # add --dry-run to see what it would write
@@ -24,7 +28,7 @@ Run a dark-matter-only N-body simulation on Setonix and turn it into merger tree
    cd $RUN/workflow && snakemake -n && sbatch run_snakemake.sbatch   # HBT-HERONS and pruning, while SWIFT is still writing
    ```
 
-   The workflow also measures a cosmokit power spectrum of each snapshot (`spectra` in its config) before the snapshot can be pruned. It starts with `prune_dry_run: true`. When the dry run lists only the snapshots you expect to lose, remove `flags/prune_*.done`, set it to false and start the driver again. With `archive.enabled` set, the workflow copies the products to Acacia when the run has finished.
+   The workflow also measures a cosmokit power spectrum of each snapshot (`spectra` in its config) before the snapshot can be pruned. It starts with `prune_dry_run: true`. When the dry run lists only the snapshots you expect to lose, remove `flags/prune_*.done`, set it to false and start the driver again. With `archive.enabled` set, the workflow copies the products to the archive remote when the run has finished.
 
 5. Images and movies (optional, `render/README.md`). With `render.enabled: true` the workflow projects each snapshot with imbas_renderer, either alongside the run or afterwards with `snakemake render_all`. The output is grids, not coloured images; `analysis/render_frames.ipynb` applies colour maps and limits locally.
 
@@ -34,7 +38,7 @@ Run a dark-matter-only N-body simulation on Setonix and turn it into merger tree
    cd $RUN && sbatch submit_trees.sbatch
    ```
 
-7. Record the run in `runs/<box>/`: the config YAML, the `swift_parameters_as_run.txt` that SWIFT wrote, a `RUN.md`, and plots in `figures/`.
+7. Record the run: keep the run YAML, the `swift_parameters_as_run.txt` that SWIFT wrote, notes and plots with your site file, in a repository of your own (`docs/SETUP.md`).
 
 ## How the run directory is made
 
@@ -42,12 +46,12 @@ Run a dark-matter-only N-body simulation on Setonix and turn it into merger tree
 
 The YAML has six parts:
 
-- `run`: the name, the scratch directory (the run goes in `<scratch_dir>/<name>/`), the Slurm account and the partition.
-- `executables` and `modules`: where each program lives and which modules each step loads. An executable you leave out is written as `UNSET_<name>`, and the script that needs it stops with a clear message; `setup_run.py` lists the ones that are missing.
+- `run`: the name; the scratch directory (the run goes in `<scratch_dir>/<name>/`), the Slurm account and the partition normally come from `site.yaml`.
+- `executables` and `modules` (normally in `site.yaml`): where each program lives and which modules each step loads. An executable you leave out is written as `UNSET_<name>`, and the script that needs it stops with a clear message; `setup_run.py` lists the ones that are missing.
 - `simulation`: box size in Mpc/h, particles per dimension, start and end redshift, seed, cosmology (h, Omega_m, Omega_b, sigma_8, n_s), softening fraction, mesh factor, the minimum FoF group size and whether SWIFT uses METIS rather than ParMETIS for its domain decomposition.
 - `snapshots`: the first output redshift, the cadence, how many full snapshots to keep, and how many outputs HBT-HERONS handles per job.
 - `resources`: nodes, ranks, threads and wall time for each step. Only the node counts for the initial conditions and SWIFT are required.
-- `render`, `spectra`, `workflow` and `archive`: whether imbas_renderer projects each snapshot (mode, cadence, views), whether cosmokit measures a power spectrum of each snapshot (and how often), how many Snakemake jobs run at once, whether the first pruning pass is a dry run, the number of tree files, and the Acacia copy.
+- `render`, `spectra`, `workflow` and `archive`: whether imbas_renderer projects each snapshot (mode, cadence, views), whether cosmokit measures a power spectrum of each snapshot (and how often), how many Snakemake jobs run at once, whether the first pruning pass is a dry run, the number of tree files, and the the archive remote copy.
 
 We make a few assumptions:
 
@@ -63,7 +67,7 @@ The result is:
 
 ```
 <scratch_dir>/<name>/
-  RUN_CONFIG.yaml  STEPS.md          the YAML you gave, and the next steps with real paths
+  RUN_CONFIG.yaml  SITE_CONFIG.yaml  STEPS.md   the YAML you gave, the site file it was combined with, and the next steps with real paths
   <name>.yml  submit_swift.sbatch    SWIFT parameters and job script
   output_list.txt  redshift_list.txt
   hbt_<name>.conf                    HBT-HERONS configuration
@@ -77,12 +81,12 @@ The result is:
 
 SWIFT then adds `snapshots/`, `fof_output_NNNN.hdf5` and `restart/` here, and HBT-HERONS adds `hbt/`.
 
-To change what every run gets, edit the template and run `setup_run.py` again for new runs. To change one run, edit its files on scratch; re-running `setup_run.py` leaves those edits alone, and prints which files differ, unless you give `--force`. The existing records of what ran are in `runs/`.
+To change what every run gets, edit the template and run `setup_run.py` again for new runs. To change one run, edit its files on scratch; re-running `setup_run.py` leaves those edits alone, and prints which files differ, unless you give `--force`.
 
 ## Layout
 
 ```
-setup_run.py    makes a run directory from a YAML file (example_run.yaml)
+setup_run.py    makes a run directory from a YAML file (example_run.yaml) and a site file (site.example.yaml)
 templates/      the configuration and submission-script templates it fills in
 ics/            notes on monofonIC
 swift/          notes on SWIFT, and the output list generator
@@ -91,9 +95,8 @@ trees/          notes on dhalos_trees
 spectra/        notes on cosmokit
 render/         notes on imbas_renderer (layers mode) and the colouring notebook
 workflow/       the Snakefile, and tools/ for archiving and performance reports
-analysis/       figure scripts, and render_frames.ipynb (colours imbas_renderer grids)
-runs/           one folder per run: parameters, RUN.md, figures
-docs/           HOWTO: building the software and the details of each step
+analysis/       render_frames.ipynb (colours imbas_renderer grids)
+docs/           SETUP: what to build and how the site file works
 ```
 
 Masses are in M_sun/h and lengths in Mpc/h unless a label says otherwise.
