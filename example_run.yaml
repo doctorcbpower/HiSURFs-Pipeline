@@ -13,7 +13,7 @@ executables:
   hbt:          ~/Codes/HBT-HERONS/build/HBT
   build_trees:  ~/software/dhalos-trees/build/build_trees
   cosmokit:     ~/software/cosmokit/build-mpi/cosmokit
-  imbas_render: ~/software/imbas_renderer/imbas_render     # not used by setup_run.py yet
+  imbas_render: ~/software/imbas_renderer/imbas_renderer   # layers-mode renders (workflow render step)
   monofonic:    ~/software/monofonIC/build/monofonIC       # the MPI build
   python_env:   ~/software/myenv_3.11/bin/activate         # has Snakemake and PyYAML
   # METIS and ParMETIS library directories, which SWIFT needs at run time
@@ -57,10 +57,19 @@ resources:
   hbt:   { nodes: 1, time: "01:00:00" }                                   # per chunk
   trees: { nodes: 1, ranks_per_node: 8, time: "04:00:00" }   # a guess: check memory and time on the first run
   cosmokit: { nodes: 1, nmesh: 1024, time: "00:30:00" }
+  render: { cpus: 32, mem: 58G, time: "00:30:00" }                        # one single-node job per view and snapshot
 
 spectra:                    # cosmokit power spectrum of each snapshot, measured before it is pruned
   enabled: true
   every: 1                  # 1 = every output, 10 = every tenth
+
+render:                     # imbas_renderer in layers mode: float grids now, colours later (analysis/render_frames.ipynb)
+  enabled: false
+  mode: inrun               # inrun = alongside the run, before snapshots are pruned; post = `snakemake render_all` afterwards
+  every: 1                  # render every this-many outputs
+  # views:                  # imbas_renderer options per view, lengths in Mpc; the default is one full-box view
+  #   full_box: {xc: 37.03, yc: 37.03, zc: 37.03, lbox: 74.06, depth: 10, image_size: "2048,2048", layer_ngb: 64}
+  #   halo:     {xc: 20.0,  yc: 31.0,  zc: 12.0,  lbox: 2.0,   depth: 2,  image_size: "2048,2048", layer_ngb: 32}
 
 workflow:
   max_parallel_jobs: 2      # Snakemake jobs at once (spectra jobs run side by side; HBT chunks stay in order)

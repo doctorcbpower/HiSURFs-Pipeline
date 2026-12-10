@@ -26,13 +26,15 @@ Run a dark-matter-only N-body simulation on Setonix and turn it into merger tree
 
    The workflow also measures a cosmokit power spectrum of each snapshot (`spectra` in its config) before the snapshot can be pruned. It starts with `prune_dry_run: true`. When the dry run lists only the snapshots you expect to lose, remove `flags/prune_*.done`, set it to false and start the driver again. With `archive.enabled` set, the workflow copies the products to Acacia when the run has finished.
 
-5. Merger trees (`trees/README.md`). Power spectra are made by the workflow in step 4 (`spectra/README.md`); to measure one by hand, use `spectra/submit_cosmokit_pk.sbatch`.
+5. Images and movies (optional, `render/README.md`). With `render.enabled: true` the workflow projects each snapshot with imbas_renderer, either alongside the run or afterwards with `snakemake render_all`. The output is grids, not coloured images; `analysis/render_frames.ipynb` applies colour maps and limits locally.
+
+6. Merger trees (`trees/README.md`). Power spectra are made by the workflow in step 4 (`spectra/README.md`); to measure one by hand, use `spectra/submit_cosmokit_pk.sbatch`.
 
    ```bash
    cd $RUN && sbatch submit_trees.sbatch
    ```
 
-6. Record the run in `runs/<box>/`: the config YAML, the `swift_parameters_as_run.txt` that SWIFT wrote, a `RUN.md`, and plots in `figures/`.
+7. Record the run in `runs/<box>/`: the config YAML, the `swift_parameters_as_run.txt` that SWIFT wrote, a `RUN.md`, and plots in `figures/`.
 
 ## How the run directory is made
 
@@ -45,7 +47,7 @@ The YAML has six parts:
 - `simulation`: box size in Mpc/h, particles per dimension, start and end redshift, seed, cosmology (h, Omega_m, Omega_b, sigma_8, n_s), softening fraction, mesh factor, the minimum FoF group size and whether SWIFT uses METIS rather than ParMETIS for its domain decomposition.
 - `snapshots`: the first output redshift, the cadence, how many full snapshots to keep, and how many outputs HBT-HERONS handles per job.
 - `resources`: nodes, ranks, threads and wall time for each step. Only the node counts for the initial conditions and SWIFT are required.
-- `spectra`, `workflow` and `archive`: whether cosmokit measures a power spectrum of each snapshot (and how often), how many Snakemake jobs run at once, whether the first pruning pass is a dry run, the number of tree files, and the Acacia copy.
+- `render`, `spectra`, `workflow` and `archive`: whether imbas_renderer projects each snapshot (mode, cadence, views), whether cosmokit measures a power spectrum of each snapshot (and how often), how many Snakemake jobs run at once, whether the first pruning pass is a dry run, the number of tree files, and the Acacia copy.
 
 These are derived from it, so they cannot disagree between files:
 
@@ -64,8 +66,9 @@ The result is:
   hbt_<name>.conf                    HBT-HERONS configuration
   params_trees.txt  submit_trees.sbatch
   ICs/       monofonIC.conf  submit_monofonIC.sbatch
-  workflow/  Snakefile  config.yaml  run_snakemake.sbatch  submit_hbt_chunk.sbatch  tools/
+  workflow/  Snakefile  config.yaml  run_snakemake.sbatch  submit_hbt_chunk.sbatch  submit_imbas_render.sbatch  tools/
   spectra/   submit_cosmokit_pk.sbatch
+  render/    grids from imbas_renderer, if render.enabled (render/<view>/grid_NNNN.hdf5)
   logs/
 ```
 
@@ -83,8 +86,9 @@ swift/          notes on SWIFT, and the output list generator
 hbt/            notes on HBT-HERONS
 trees/          notes on dhalos_trees
 spectra/        notes on cosmokit
+render/         notes on imbas_renderer (layers mode) and the colouring notebook
 workflow/       the Snakefile, and tools/ for archiving and performance reports
-analysis/       figure scripts
+analysis/       figure scripts, and render_frames.ipynb (colours imbas_renderer grids)
 runs/           one folder per run: parameters, RUN.md, figures
 docs/           HOWTO: building the software and the details of each step
 ```
