@@ -26,7 +26,7 @@ The cause has not been confirmed; this patch removes the obvious suspects.
 
 ### Apply and test
 
-    cd /home/cpower/software/monofonIC
+    cd <path to your monofonIC checkout>
     git checkout -b class-mpi-rank0
     git apply /path/to/class_mpi_rank0.patch
     # rebuild with MPI enabled

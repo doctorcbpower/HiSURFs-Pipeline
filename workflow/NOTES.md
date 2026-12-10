@@ -1,6 +1,6 @@
 # Workflow notes
 
-The Snakemake workflow runs HBT-HERONS on chunks of snapshots and then deletes the snapshots that are not being kept, while SWIFT is still writing. The design is described at the top of `Snakefile`; this file records what went wrong when it was first run on Setonix and how each problem was fixed. All the fixes are already in the scripts here.
+The Snakemake workflow runs HBT-HERONS on chunks of snapshots and then deletes the snapshots that are not being kept, while SWIFT is still writing. The design is described at the top of `Snakefile`; this file records what went wrong when it was first run on a cluster and how each problem was fixed. All the fixes are already in the scripts here.
 
 ## Running it
 

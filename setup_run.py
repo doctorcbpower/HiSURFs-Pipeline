@@ -5,6 +5,9 @@
     python3 setup_run.py my_run.yaml --dry-run  # lists what it would write and changes nothing
     python3 setup_run.py my_run.yaml --force    # also overwrite files that already exist and differ
 
+Site-specific settings (Slurm account, partition, scratch directory, node layout, executable paths, modules, archive remote) belong in
+site.yaml, which is not committed (see site.example.yaml); the run YAML holds only the run itself.
+
 The YAML holds the run parameters (box size, resolution, cosmology, snapshot cadence, resources) and the
 paths to the executables and to scratch; see example_run.yaml. Everything else is derived: the softening, the
 gravity mesh, the scale factors, the output list, the HBT-HERONS snapshot range, the Snakemake settings and
@@ -33,17 +36,36 @@ from make_output_list import make_output_list          # noqa: E402  (same funct
 RHO_CRIT = 2.775366e11          # critical density in Msun/h per (Mpc/h)^3
 UNSET = "UNSET_{}"              # what an executable that was not given is replaced by
 
-DEFAULT_MODULES = {
-    "swift":    "PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8",
-    "hbt":      "PrgEnv-gnu cray-hdf5-parallel",
-    "cosmokit": "PrgEnv-gnu cray-fftw cray-hdf5-parallel",
-    "monofonic": "PrgEnv-gnu cray-hdf5-parallel cray-fftw gsl/2.8",
-    "trees":    "PrgEnv-gnu cray-hdf5-parallel",
-    "imbas":    "hdf5/1.14.5-parallel-api-v112",      # as in imbas_renderer/scripts/setonix/env.sh; check with `module avail`
-}
+# Steps that load modules; each needs a `modules:` entry in the site file (or the run YAML).
+MODULE_STEPS = ("swift", "hbt", "cosmokit", "monofonic", "trees", "imbas")
 
 
 # ---- reading and checking the configuration ---------------------------------------------------------------
+
+def deep_merge(base, over):
+    """`over` laid on top of `base`, key by key through nested dictionaries (a value in `over` wins)."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def find_site_file(given):
+    """The site file. `given` (--site, else $HISURFS_SITE) may be a file, a directory holding site.yaml, or a name, which
+    means ~/.config/hisurfs/<name>/site.yaml. With neither: ./site.yaml next to this script, then ~/.config/hisurfs/site.yaml."""
+    given = given or os.environ.get("HISURFS_SITE")
+    if given:
+        p = Path(given).expanduser()
+        for c in (p, p / "site.yaml", Path.home() / ".config" / "hisurfs" / given / "site.yaml"):
+            if c.is_file():
+                return c
+        sys.exit(f"error: no site file found for '{given}' (tried it as a file, as a directory with site.yaml, "
+                 f"and as ~/.config/hisurfs/{given}/site.yaml)")
+    for c in (REPO / "site.yaml", Path.home() / ".config" / "hisurfs" / "site.yaml"):
+        if c.is_file():
+            return c
+    return None
+
 
 def need(d, *keys):
     """d[k1][k2]... or a readable error naming the missing key."""
@@ -116,12 +138,17 @@ def build_values(cfg, scratch_override=None):
     soft = spacing * frac                                  # comoving, Mpc
     m_part = om * RHO_CRIT * box ** 3 / n ** 3
 
+    # How a node is used by the MPI + OpenMP steps (HBT-HERONS, cosmokit, monofonIC; SWIFT unless resources.swift says
+    # otherwise): ranks per node (usually one per socket) and OpenMP threads per rank. These depend on the machine.
+    node_ranks = int(need(cfg, "node", "ranks_per_node"))
+    node_threads = int(need(cfg, "node", "threads_per_rank"))
+
     res = lambda step, key, default=None: get(cfg, "resources", step, key, default=default)
     swift_time = res("swift", "time", "24:00:00")
     nmesh_pk = int(res("cosmokit", "nmesh", n))
     exe = lambda key: os.path.expandvars(os.path.expanduser(str(get(cfg, "executables", key)))) \
         if get(cfg, "executables", key) else UNSET.format(key)
-    mods = lambda key: get(cfg, "modules", key, default=DEFAULT_MODULES[key])
+    mods = lambda key: get(cfg, "modules", key, default="UNSET_modules_" + key)
     boolean = lambda v: "true" if v else "false"
 
     # Rendering. With no render.views given, one view of the whole box (SWIFT's box is in Mpc, not Mpc/h), a slab
@@ -146,7 +173,7 @@ def build_values(cfg, scratch_override=None):
 
     vals = {
         "RUN_NAME": name, "RUN_DIR": str(run_dir),
-        "ACCOUNT": need(cfg, "run", "account"), "PARTITION": get(cfg, "run", "partition", default="work"),
+        "ACCOUNT": need(cfg, "run", "account"), "PARTITION": need(cfg, "run", "partition"),
         # simulation
         "BOX_SIZE": g(box), "N_PART": str(n), "M_PART": g(m_part, 3),
         "H": g(h), "H0": g(100 * h), "OMEGA_M": g(om), "OMEGA_B": g(ob), "OMEGA_CDM": g(om - ob),
@@ -165,8 +192,8 @@ def build_values(cfg, scratch_override=None):
         "CHUNK_SIZE": str(int(get(cfg, "snapshots", "chunk_size", default=5))),
         # SWIFT
         "SWIFT_NODES": str(int(need(cfg, "resources", "swift", "nodes"))),
-        "SWIFT_RANKS_PER_NODE": str(int(res("swift", "ranks_per_node", 2))),
-        "SWIFT_THREADS": str(int(res("swift", "threads", 64))),
+        "SWIFT_RANKS_PER_NODE": str(int(res("swift", "ranks_per_node", node_ranks))),
+        "SWIFT_THREADS": str(int(res("swift", "threads", node_threads))),
         "SWIFT_TIME": swift_time,
         "MAX_RUN_HOURS": g(max(hours(swift_time) - 1.0, 0.5)),
         "RESTART_DELTA_HOURS": g(float(get(cfg, "simulation", "restart_delta_hours", default=6.0))),
@@ -182,8 +209,11 @@ def build_values(cfg, scratch_override=None):
         "PRUNE_DRY_RUN": boolean(get(cfg, "workflow", "prune_dry_run", default=True)),
         "PYTHON_ENV": exe("python_env"),
         "ARCHIVE_ENABLED": boolean(get(cfg, "archive", "enabled", default=False)),
-        "ARCHIVE_REMOTE": get(cfg, "archive", "remote", default="TODO:bucket/" + name),
+        "ARCHIVE_REMOTE": get(cfg, "archive", "remote",
+                              default=(get(cfg, "archive", "remote_base").rstrip("/") + "/" + name
+                                       if get(cfg, "archive", "remote_base") else "TODO:bucket/" + name)),
         "ARCHIVE_EXECUTE": boolean(get(cfg, "archive", "execute", default=False)),
+        "NODE_RANKS": str(node_ranks), "NODE_THREADS": str(node_threads),
         # rendering (imbas_renderer, layers mode)
         "RENDER_ENABLED": boolean(get(cfg, "render", "enabled", default=False)),
         "RENDER_MODE": render_mode,
@@ -206,7 +236,7 @@ def build_values(cfg, scratch_override=None):
         # monofonIC
         "MONOFONIC_EXEC": exe("monofonic"), "MODULES_MONOFONIC": mods("monofonic"),
         "IC_NODES": str(int(need(cfg, "resources", "ics", "nodes"))),
-        "IC_TIME": res("ics", "time", "04:00:00"), "IC_THREADS": str(int(res("ics", "threads", 64))),
+        "IC_TIME": res("ics", "time", "04:00:00"), "IC_THREADS": str(int(res("ics", "threads", node_threads))),
     }
     return vals, z_list, run_dir
 
@@ -290,7 +320,7 @@ Anything marked UNSET_ below is an executable that was not in the config; set it
 
        cd {r}/spectra && sbatch --export=ALL,INPUT={r}/snapshots/snap_NNNN/snap_NNNN.hdf5 submit_cosmokit_pk.sbatch
 
-7. Archive to Acacia (also done by the workflow when `archive.enabled` is true in `workflow/config.yaml`).
+7. Archive to the remote (also done by the workflow when `archive.enabled` is true in `workflow/config.yaml`).
 
        python3 {r}/workflow/tools/archive_and_clean.py --run-dir {r} --remote {v['ARCHIVE_REMOTE']} --max-index {v['MAX_INDEX']}
 """
@@ -299,12 +329,20 @@ Anything marked UNSET_ below is an executable that was not in the config; set it
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("config", type=Path, help="run YAML (see example_run.yaml)")
+    ap.add_argument("--site", help="site settings (account, scratch, node layout, executables, modules): a file, a directory, or a name for "
+                    "~/.config/hisurfs/<name>/site.yaml. Default: $HISURFS_SITE, ./site.yaml, ~/.config/hisurfs/site.yaml. See site.example.yaml")
     ap.add_argument("--scratch-dir", help="override run.scratch_dir (for testing)")
     ap.add_argument("--dry-run", action="store_true", help="list what would be written; write nothing")
     ap.add_argument("--force", action="store_true", help="overwrite existing files that differ")
     a = ap.parse_args()
 
     cfg = yaml.safe_load(a.config.read_text())
+    site_file = find_site_file(a.site)
+    if site_file:
+        cfg = deep_merge(yaml.safe_load(site_file.read_text()) or {}, cfg)     # the run YAML wins over the site file
+        print(f"site settings from {site_file}")
+    else:
+        print("no site file found (see site.example.yaml): account, partition, scratch_dir, node, modules and executables must then be in the run YAML")
     v, z_list, run_dir = build_values(cfg, a.scratch_dir)
     w = Writer(a.dry_run, a.force)
 
@@ -316,7 +354,11 @@ def main():
         w.mkdir(run_dir / d)
 
     name = v["RUN_NAME"]
+    # the run YAML as given, and the site file it was combined with, so that the run records what it was made from
+    # (both stay on scratch)
     w.write(run_dir / "RUN_CONFIG.yaml", a.config.read_text())
+    if site_file:
+        w.write(run_dir / "SITE_CONFIG.yaml", site_file.read_text())
     w.write(run_dir / "output_list.txt", "# Redshift\n" + "".join(f"{z:.6f}\n" for z in z_list))
     w.write(run_dir / "redshift_list.txt", "".join(f"{i} {z:.6f}\n" for i, z in enumerate(z_list)))
     w.write(run_dir / f"{name}.yml", render("swift.yml", v))
@@ -340,9 +382,10 @@ def main():
 
     unset = sorted({k for k in re.findall(r"UNSET_\w+", " ".join(v.values()))})
     if unset:
-        print("\nnot set in the config (the scripts will stop with a clear message until they are):")
+        print("\nnot set in the config or the site file (the scripts will stop with a clear message until they are):")
         for u in unset:
-            print(f"  executables.{u[len('UNSET_'):]}")
+            name = u[len("UNSET_"):]
+            print(f"  modules.{name[len('modules_'):]}" if name.startswith("modules_") else f"  executables.{name}")
     if w.skipped:
         print(f"\n{len(w.skipped)} existing file(s) differ from what this config gives and were left alone.")
     print("\nNext: read STEPS.md in the run directory." if not a.dry_run else "\nDry run only: nothing was written.")

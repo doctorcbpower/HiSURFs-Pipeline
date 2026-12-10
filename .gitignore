@@ -25,3 +25,9 @@ __pycache__/
 # rendering: frames and movies made from the grids
 frames/
 *.mp4
+
+# site-specific settings (account, scratch, executable paths): copy site.example.yaml to site.yaml
+site.yaml
+
+# private, machine-specific material (becomes its own private repository)
+_private_setonix/

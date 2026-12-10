@@ -35,7 +35,7 @@ set -u
 [ -f "$PARAMS" ] || { echo "parameter file not found: $PARAMS" >&2; exit 1; }
 [ -f redshift_list.txt ] || { echo "redshift_list.txt not found" >&2; exit 1; }
 
-# srun refuses to start if the job environment carries conflicting settings. Two known cases on Setonix:
+# srun refuses to start if the job environment carries conflicting settings. Two known cases on some systems:
 #  - SLURM_MEM_PER_CPU/GPU set alongside SLURM_MEM_PER_NODE (exclusive job);
 #  - SLURM_CPUS_PER_TASK != SLURM_TRES_PER_TASK (e.g. cpus-per-task=16 vs cpu=1), which happens when the
 #    job was submitted from a shell that already had one of them set, or the #SBATCH line was edited.

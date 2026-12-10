@@ -1,28 +1,28 @@
 #!/bin/bash
 # cosmokit power spectrum (and velocity spectra) of one SWIFT snapshot of @RUN_NAME@ (@N_PART@^3), written by setup_run.py.
 # Submit from the spectra/ directory of the run: sbatch --export=ALL,INPUT=<snapshot.hdf5> submit_cosmokit_pk.sbatch
-# The cosmokit build has not been tested on Setonix yet: check the modules, the build and the node count before use.
+# Check the modules, the build and the node count before first use on a new machine.
 #
 # cosmokit is OpenMP within a node and MPI across nodes (x-slab decomposition, so the number of ranks
 # cannot exceed NMESH). Each rank reads its share of the particles in chunks and sends them to the slab
 # that owns them, so no rank ever holds the whole snapshot.
 #
 # ---- Build once, on a login node, with the same modules as below ---------------------------------------------
-#   module load PrgEnv-gnu cray-fftw cray-hdf5-parallel       # CHECK: config/setonix.mk suggests cray-hdf5
+#   module load @MODULES_COSMOKIT@
 #   cd $HOME/software/cosmokit
-#   make SYSTEM=setonix MPI=1 info      # shows what it will use; the dependency check names missing libraries
-#   make SYSTEM=setonix MPI=1
-# The setonix config has not been tried on Setonix yet (README). The likeliest problem is fftw3_omp, which
+#   make SYSTEM=<system> MPI=1 info     # shows what it will use; the dependency check names missing libraries
+#   make SYSTEM=<system> MPI=1
+# A new machine may need its own config/<system>.mk. The likeliest problem is fftw3_omp, which
 # the MPI build links as well as fftw3_mpi.
 #
 # ---- Test the build on the 512^3 run first (small, 1 node) and compare with your existing spectra ------------
 #   sbatch --nodes=1 --time=00:30:00 \
-#     --export=ALL,INPUT=/scratch/pawsey1164/cpower/L50_N512/snapshots/<snapshot_0125.hdf5>,NMESH=1024,OUT=pk_test_N512 \
+#     --export=ALL,INPUT=<run_dir>/snapshots/<snapshot_0125.hdf5>,NMESH=1024,OUT=pk_test_N512 \
 #     submit_cosmokit_pk.sbatch
 # The result should match L50_N512_snap_0125.pk and .pk.vel to round-off if the options are the same.
 #
 # ---- Production use ---------------------------------------------------------------------------------------
-#   sbatch --export=ALL,INPUT=/scratch/pawsey1164/cpower/L50_N2048/snapshots/<snapshot_0125.hdf5> submit_cosmokit_pk.sbatch
+#   sbatch --export=ALL,INPUT=<run_dir>/snapshots/<snapshot_0125.hdf5> submit_cosmokit_pk.sbatch
 #
 # Units: the box size comes from the snapshot header (Header/BoxSize). For SWIFT that is in Mpc, not Mpc/h,
 # so k comes out in 1/Mpc. Pass BOXSIZE=<value> to override, and use the same convention as your 128^3
@@ -35,8 +35,8 @@
 #SBATCH --account=@ACCOUNT@
 #SBATCH --partition=@PARTITION@
 #SBATCH --nodes=@PK_NODES@
-#SBATCH --ntasks-per-node=2
-#SBATCH --cpus-per-task=64
+#SBATCH --ntasks-per-node=@NODE_RANKS@
+#SBATCH --cpus-per-task=@NODE_THREADS@
 #SBATCH --exclusive
 #SBATCH --time=@PK_TIME@
 #SBATCH --output=logs/cosmokit_%j.out

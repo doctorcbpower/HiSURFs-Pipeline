@@ -2,7 +2,7 @@
 """
 Verify, archive and (optionally) prune the products of one SWIFT + HBT-HERONS run.
 
-Layout assumed (the one in runs/L50_N512 and workflow/config.yaml):
+Layout assumed (the one written by setup_run.py; see workflow/config.yaml):
   <run>/snapshots/snap_NNNN/snap_NNNN.hdf5   virtual file, plus snap_NNNN.R.hdf5 per rank
   <run>/fof_output_NNNN.hdf5                 FoF catalogue
   <run>/hbt/NNN/SubSnap_NNN.*.hdf5           HBT-HERONS catalogues (and other files under hbt/)
@@ -10,12 +10,12 @@ Layout assumed (the one in runs/L50_N512 and workflow/config.yaml):
 Keep policy (the same as workflow/config.yaml): every FoF catalogue, every HBT
 file, one full snapshot in every KEEP_EVERY (default 10) and the last one, plus the
 parameter files, timesteps and logs. The Snakemake workflow already deletes the other
-snapshots chunk by chunk, so this script is mainly for copying the keep-list to Acacia
+snapshots chunk by chunk, so this script is mainly for copying the keep-list to the archive remote
 and for finding (and with --prune removing) anything the workflow left behind.
 
 Steps, each stopping the script if it fails:
   1. verify   every FoF catalogue, every HBT catalogue and every kept snapshot exists
-  2. archive  rclone copy of the keep-list to the Acacia destination
+  2. archive  rclone copy of the keep-list to the archive destination
   3. check    rclone check, one-way, on the same list
   4. prune    only with --prune: remove leftover snapshots not on the keep-list,
               and only where that snapshot's HBT and FoF files exist
@@ -24,8 +24,8 @@ It is a DRY RUN unless --execute is given: it prints the plan and the leftover
 snapshots and changes nothing.
 
 Example:
-  archive_and_clean.py --run-dir /scratch/pawsey1164/cpower/L50_N512 \
-      --remote pawsey1164:TODO-bucket/L50_N512 --max-index 125
+  archive_and_clean.py --run-dir <run_dir> \
+      --remote <rclone remote>:<bucket>/L50_N512 --max-index 125
   archive_and_clean.py ... --execute --prune
 """
 import argparse
@@ -94,7 +94,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--run-dir", required=True, type=Path)
-    p.add_argument("--remote", required=True, help="rclone destination, e.g. pawsey1164:bucket/L50_N512")
+    p.add_argument("--remote", required=True, help="rclone destination, e.g. <rclone remote>:<bucket>/L50_N512")
     p.add_argument("--max-index", type=int, default=125, help="last output index (config.yaml max_index)")
     p.add_argument("--keep-every", type=int, default=10)
     p.add_argument("--prune", action="store_true", help="also remove leftover snapshots")
