@@ -1,6 +1,10 @@
 # HiSURFs_Pipeline
 
-Run a dark-matter-only N-body simulation on a Slurm cluster and turn it into merger trees: monofonIC for initial conditions, SWIFT with inline friends-of-friends, HBT-HERONS for subhalo catalogues, dhalos_trees for merger trees, cosmokit for power spectra.
+A pipeline set up for running large dark-matter-only box simulations on a Slurm cluster and turning them into merger trees: monofonIC for initial conditions, SWIFT with inline friends-of-friends, HBT-HERONS for subhalo catalogues, dhalos_trees for merger trees, cosmokit for power spectra.
+
+## Machine settings
+
+Nothing in this repository is specific to one machine. The Slurm account and partition, scratch directory, node layout (ranks per node, threads per rank), module lists, executable paths and archive remote are read from a site file that you keep outside the repository. Start from `site.example.yaml`; `docs/SETUP.md` explains where `setup_run.py` looks for it and how to keep one per machine.
 
 ## Quickstart
 
