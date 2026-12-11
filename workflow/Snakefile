@@ -2,7 +2,8 @@
 #
 # SWIFT itself is run separately (submit_L50N512.sbatch). This workflow handles what happens to its
 # output as it appears:
-#   1. hbt_chunk:   run HBT-HERONS on `chunk_size` snapshots at a time, in order.
+#   1. hbt_chunk:   run HBT-HERONS on `chunk_size` snapshots at a time, in order. With hbt_mode: post in config.yaml
+#                   this is not a default target (and nothing is pruned): run `snakemake hbt_all` afterwards.
 #   2. prune_chunk: once a chunk has been analysed, delete the full snapshots that are not being kept.
 #                   FoF catalogues (fof_output_NNNN.hdf5) and the HBT catalogues are never touched.
 #   2b. pk_snapshot: optional (spectra.enabled in config.yaml). Measure the power spectrum of each snapshot with
@@ -114,10 +115,33 @@ ARC_FLAG = "flags/archive.done" if ARC_EXE else "flags/archive_dryrun.done"
 RUN_FINISHED = len(READY) == N_CHUNKS
 
 
+HBT_MODE = config.get("hbt_mode", "inrun")
+if HBT_MODE not in ("inrun", "post"):
+    raise ValueError("hbt_mode in config.yaml must be 'inrun' or 'post'")
+
+
+def default_targets():
+    """inrun: HBT-HERONS and pruning follow the run. post: only the per-snapshot products that are made alongside the
+    run (spectra, renders); HBT-HERONS is then run afterwards with `snakemake hbt_all`, and nothing is pruned."""
+    if HBT_MODE == "inrun":
+        return expand("flags/prune_{k:03d}.done", k=READY)
+    files = []
+    for k in READY:
+        files += [f"flags/pk_{i:04d}.done" for i in chunk_range(k) if want_pk(i)]
+        files += [f"flags/render_{v}_{i:04d}.done" for i in chunk_range(k) if want_render(i) for v in REND_VIEWS]
+    return files
+
+
 rule all:
     input:
-        expand("flags/prune_{k:03d}.done", k=READY),
-        [ARC_FLAG] if (ARC_ON and RUN_FINISHED) else [],
+        default_targets(),
+        [ARC_FLAG] if (ARC_ON and RUN_FINISHED and HBT_MODE == "inrun") else [],
+
+
+rule hbt_all:
+    """HBT-HERONS on every chunk that is ready, in order, without pruning (the post-processing route)."""
+    input:
+        expand("flags/hbt_{k:03d}.done", k=READY),
 
 
 def previous_hbt_flag(wildcards):

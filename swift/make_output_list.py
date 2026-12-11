@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a SWIFT output_list file with snapshots spaced uniformly in cosmic time.
+"""Generate a SWIFT output_list file with snapshots spaced uniformly in cosmic time, or uniformly in ln a.
 
 The spacing is set by a list of segments, each "until redshift z, every dt Myr". The last interval of each
 segment is shortened so that the segment boundary is hit exactly. The default reproduces the Hi-SURFS list:
@@ -13,6 +13,12 @@ so this needs only the standard library (it runs on a bare Python on a login nod
 Command line (writes output_list.txt, and redshift_list.txt for the tree code, in the current directory):
     python3 make_output_list.py                              # SURFS cosmology, Hi-SURFS cadence
     python3 make_output_list.py --h 0.6751 --omega-m 0.3121 --z-first 30 --segments 6:10 4:15
+
+Uniform in ln a (a constant fraction of the halo dynamical time at every redshift) is chosen with --log-a, which
+takes the number of intervals (one fewer than the number of outputs). A count with many divisors, such as 840,
+lets the dense list be subsampled later at many strides; --strides writes, for each stride, the redshifts of the
+outputs that remain as "index_in_dense_list z" (redshift_list_stride_S.txt):
+    python3 make_output_list.py --z-first 30 --z-end 0 --log-a 840 --strides 2 3 4 5 6 8
 """
 import argparse
 import math
@@ -51,6 +57,21 @@ def make_output_list(h, omega_m, z_first, segments):
     return [1.0 / a_of_t(t) - 1.0 for t in times]
 
 
+def make_output_list_log_a(z_first, z_end, n_intervals):
+    """Return n_intervals + 1 redshifts, uniform in ln a, the first at z_first and the last at z_end."""
+    if not z_first > z_end >= 0 or n_intervals < 1:
+        raise ValueError("need z_first > z_end >= 0 and at least one interval")
+    a0, a1 = 1.0 / (1.0 + z_first), 1.0 / (1.0 + z_end)
+    return [1.0 / (a0 * (a1 / a0) ** (i / n_intervals)) - 1.0 for i in range(n_intervals + 1)]
+
+
+def stride_indices(n_outputs, stride):
+    """Indices of the dense list kept at this stride, always including the first and last output."""
+    if stride < 1 or (n_outputs - 1) % stride:
+        raise ValueError(f"stride {stride} does not divide the {n_outputs - 1} intervals, so the last output would be lost")
+    return list(range(0, n_outputs, stride))
+
+
 def write_lists(z_list, output_list="output_list.txt", redshift_list="redshift_list.txt"):
     """output_list.txt is read by SWIFT; redshift_list.txt (index, z) is read by the tree code."""
     with open(output_list, "w") as f:
@@ -60,6 +81,12 @@ def write_lists(z_list, output_list="output_list.txt", redshift_list="redshift_l
         f.writelines(f"{i} {z:.6f}\n" for i, z in enumerate(z_list))
 
 
+def write_stride_list(z_list, stride, path):
+    """Dense-list index and redshift of the outputs kept at this stride."""
+    with open(path, "w") as f:
+        f.writelines(f"{i} {z_list[i]:.6f}\n" for i in stride_indices(len(z_list), stride))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--h", type=float, default=0.6751)
@@ -67,11 +94,24 @@ def main():
     p.add_argument("--z-first", type=float, default=30.0)
     p.add_argument("--segments", nargs="+", default=[f"{z:g}:{dt:g}" for z, dt in DEFAULT_SEGMENTS],
                    help="z_end:dt_myr pairs, e.g. 6:10 4:15")
+    p.add_argument("--log-a", type=int, metavar="N_INTERVALS",
+                   help="uniform in ln a with this many intervals, from --z-first to --z-end (instead of --segments)")
+    p.add_argument("--z-end", type=float, default=0.0, help="last redshift, with --log-a")
+    p.add_argument("--strides", type=int, nargs="+", default=[],
+                   help="with --log-a: also write redshift_list_stride_S.txt for each stride S")
     a = p.parse_args()
-    segments = [(float(s.split(":")[0]), float(s.split(":")[1])) for s in a.segments]
-    z = make_output_list(a.h, a.omega_m, a.z_first, segments)
+    if a.log_a:
+        z = make_output_list_log_a(a.z_first, a.z_end, a.log_a)
+    else:
+        segments = [(float(s.split(":")[0]), float(s.split(":")[1])) for s in a.segments]
+        z = make_output_list(a.h, a.omega_m, a.z_first, segments)
     write_lists(z)
     print(f"{len(z)} outputs, z = {z[0]:.3f} -> {z[-1]:.3f}; wrote output_list.txt and redshift_list.txt")
+    if a.strides and not a.log_a:
+        raise SystemExit("--strides needs --log-a")
+    for st in a.strides:
+        write_stride_list(z, st, f"redshift_list_stride_{st}.txt")
+        print(f"stride {st}: {len(stride_indices(len(z), st))} outputs, wrote redshift_list_stride_{st}.txt")
 
 
 if __name__ == "__main__":

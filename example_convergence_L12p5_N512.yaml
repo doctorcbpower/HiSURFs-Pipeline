@@ -1,0 +1,60 @@
+# Run configuration for a convergence-test run: a 12.5 Mpc/h box with 512^3 particles, which has the particle mass
+# of the 50 Mpc/h N2048 run (a quarter of the box side at a quarter of the particles per side).
+#
+# One run writes a dense output list, uniform in ln a from z=30 to z=0, to be subsampled afterwards. 840 intervals have
+# many divisors (2, 3, 4, 5, 6, 7, 8, 10, ...), so strides 2, 3, 4, 5, 6 and 8 give lists of 421, 281, 211, 169, 141
+# and 106 outputs. Stride 4 is 0.16 halo crossing times per output. HBT-HERONS is run afterwards on each list.
+# Snapshots are not pruned.
+#
+#   python3 setup_run.py example_convergence_L12p5_N512.yaml     # site settings: see site.example.yaml
+
+run:
+  name: L12p5_N512_dense
+
+simulation:
+  box_size: 12.5            # Mpc/h
+  n_particles: 512
+  z_start: 99
+  z_end: 0
+  seed: 12345
+  cosmology:
+    h: 0.6751
+    omega_m: 0.3121
+    omega_b: 0.0491
+    sigma_8: 0.8150
+    n_s: 0.9653
+  softening_fraction: 0.04
+  mesh_factor: 2
+  fof_min_group_size: 20
+  zero_radiation: true
+  use_metis: true
+
+snapshots:
+  z_first: 30
+  spacing: log_a
+  n_intervals: 840          # 841 outputs, z=30 to z=0
+  strides: [2, 3, 4, 5, 6, 8]   # also write redshift_list_stride_S.txt (dense-list index and redshift of the kept outputs)
+  keep_every: 1             # keep every snapshot (also the setting that stops pruning if hbt_mode is later changed to inrun)
+  chunk_size: 5
+
+resources:
+  ics:   { nodes: 2, time: "01:00:00" }
+  swift: { nodes: 2, ranks_per_node: 2, threads: 64, time: "24:00:00" }
+  hbt:   { nodes: 1, time: "01:00:00" }
+  cosmokit: { nodes: 1, nmesh: 1024, time: "00:30:00" }
+
+spectra:
+  enabled: true
+  every: 4                  # a spectrum for every fourth output (211 jobs), not all 841
+
+render:
+  enabled: false
+
+workflow:
+  max_parallel_jobs: 2
+  hbt_mode: post            # HBT-HERONS afterwards: `snakemake hbt_all`
+  prune_dry_run: true
+  ntreefile: 64
+
+archive:
+  enabled: false

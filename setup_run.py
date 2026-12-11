@@ -31,7 +31,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "swift"))
-from make_output_list import make_output_list          # noqa: E402  (same function the standalone script uses)
+from make_output_list import make_output_list, make_output_list_log_a, write_stride_list          # noqa: E402  (same function the standalone script uses)
 
 RHO_CRIT = 2.775366e11          # critical density in Msun/h per (Mpc/h)^3
 UNSET = "UNSET_{}"              # what an executable that was not given is replaced by
@@ -122,14 +122,19 @@ def build_values(cfg, scratch_override=None):
     z_start = float(get(cfg, "simulation", "z_start", default=99.0))
     z_end = float(get(cfg, "simulation", "z_end", default=4.0))
     z_first = float(get(cfg, "snapshots", "z_first", default=30.0))
-    segments = [(float(z), float(dt)) for z, dt in
-                get(cfg, "snapshots", "segments", default=[[6, 10], [z_end, 15]])]
-    if abs(segments[-1][0] - z_end) > 1e-9:
-        sys.exit(f"error: the last snapshots.segments entry must end at z_end={z_end:g}, not {segments[-1][0]:g}")
-    if not z_start > z_first > z_end:
-        sys.exit("error: need z_start > snapshots.z_first > z_end")
-
-    z_list = make_output_list(h, om, z_first, segments)
+    spacing_mode = str(get(cfg, "snapshots", "spacing", default="time"))
+    if not z_start > z_first > z_end >= 0:
+        sys.exit("error: need z_start > snapshots.z_first > z_end >= 0")
+    if spacing_mode == "time":
+        segments = [(float(z), float(dt)) for z, dt in
+                    get(cfg, "snapshots", "segments", default=[[6, 10], [z_end, 15]])]
+        if abs(segments[-1][0] - z_end) > 1e-9:
+            sys.exit(f"error: the last snapshots.segments entry must end at z_end={z_end:g}, not {segments[-1][0]:g}")
+        z_list = make_output_list(h, om, z_first, segments)
+    elif spacing_mode == "log_a":
+        z_list = make_output_list_log_a(z_first, z_end, int(need(cfg, "snapshots", "n_intervals")))
+    else:
+        sys.exit("error: snapshots.spacing must be 'time' or 'log_a'")
     n_out = len(z_list)
 
     frac = float(get(cfg, "simulation", "softening_fraction", default=0.04))
@@ -171,6 +176,10 @@ def build_values(cfg, scratch_override=None):
     if render_mode not in ("inrun", "post"):
         sys.exit("error: render.mode must be 'inrun' or 'post'")
 
+    hbt_mode = str(get(cfg, "workflow", "hbt_mode", default="inrun"))
+    if hbt_mode not in ("inrun", "post"):
+        sys.exit("error: workflow.hbt_mode must be 'inrun' or 'post'")
+
     vals = {
         "RUN_NAME": name, "RUN_DIR": str(run_dir),
         "ACCOUNT": need(cfg, "run", "account"), "PARTITION": need(cfg, "run", "partition"),
@@ -189,6 +198,7 @@ def build_values(cfg, scratch_override=None):
         # snapshots
         "N_OUTPUTS": str(n_out), "MAX_INDEX": str(n_out - 1), "MAX_INDEX4": f"{n_out - 1:04d}",
         "KEEP_EVERY": str(int(get(cfg, "snapshots", "keep_every", default=10))),
+        "HBT_MODE": hbt_mode,
         "CHUNK_SIZE": str(int(get(cfg, "snapshots", "chunk_size", default=5))),
         # SWIFT
         "SWIFT_NODES": str(int(need(cfg, "resources", "swift", "nodes"))),
@@ -284,6 +294,16 @@ class Writer:
 
 def steps_text(v, run_dir):
     r = run_dir
+    if v["HBT_MODE"] == "inrun":
+        hbt_step = ("HBT-HERONS and pruning, started while SWIFT runs. Check `workflow/config.yaml`; with `prune_dry_run: true` nothing\n"
+                    "   is deleted. When the dry run lists only what you expect to lose, remove `workflow/flags/prune_*.done`, set it to\n"
+                    "   false and start the driver again.")
+        hbt_cmd = f"cd {r}/workflow && snakemake -n && sbatch run_snakemake.sbatch"
+    else:
+        hbt_step = ("Spectra (and renders) while SWIFT runs, with `hbt_mode: post` in `workflow/config.yaml`; nothing is pruned.\n"
+                    "   HBT-HERONS is run afterwards, once SWIFT has finished, as the target `hbt_all` (chunks in order).")
+        hbt_cmd = (f"cd {r}/workflow && snakemake -n && sbatch run_snakemake.sbatch     # while SWIFT runs: spectra, renders\n"
+                   f"       cd {r}/workflow && snakemake -n hbt_all                          # after SWIFT: HBT-HERONS")
     return f"""# {v['RUN_NAME']}: steps
 
 Made by `setup_run.py` from `RUN_CONFIG.yaml`. {v['N_PART']}^3 particles in {v['BOX_SIZE']} Mpc/h,
@@ -301,11 +321,9 @@ Anything marked UNSET_ below is an executable that was not in the config; set it
        cd {r} && sbatch submit_swift.sbatch
        sbatch --dependency=afterany:<jobid> submit_swift.sbatch
 
-3. HBT-HERONS and pruning, started while SWIFT runs. Check `workflow/config.yaml`; with `prune_dry_run: true` nothing
-   is deleted. When the dry run lists only what you expect to lose, remove `workflow/flags/prune_*.done`, set it to
-   false and start the driver again.
+3. {hbt_step}
 
-       cd {r}/workflow && snakemake -n && sbatch run_snakemake.sbatch
+       {hbt_cmd}
 
 4. Merger trees (the build_trees command line is still a TODO in the script).
 
@@ -361,6 +379,11 @@ def main():
         w.write(run_dir / "SITE_CONFIG.yaml", site_file.read_text())
     w.write(run_dir / "output_list.txt", "# Redshift\n" + "".join(f"{z:.6f}\n" for z in z_list))
     w.write(run_dir / "redshift_list.txt", "".join(f"{i} {z:.6f}\n" for i, z in enumerate(z_list)))
+    strides = [int(x) for x in get(cfg, "snapshots", "strides", default=[])]
+    for st in strides:       # outputs kept when the dense list is subsampled (for HBT convergence tests)
+        if not a.dry_run:
+            write_stride_list(z_list, st, str(run_dir / f"redshift_list_stride_{st}.txt"))
+        print(f"  stride {st}: {len(range(0, len(z_list), st))} outputs (redshift_list_stride_{st}.txt)")
     w.write(run_dir / f"{name}.yml", render("swift.yml", v))
     w.write(run_dir / "submit_swift.sbatch", render("submit_swift.sbatch", v), True)
     w.write(run_dir / f"hbt_{name}.conf", render("hbt.conf", v))

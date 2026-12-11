@@ -49,6 +49,11 @@ max_parallel_jobs: @MAX_PARALLEL_JOBS@
 # Set to true to list what would be deleted without deleting anything.
 prune_dry_run: @PRUNE_DRY_RUN@
 
+# inrun: HBT-HERONS chunks and pruning are default targets and follow the run (the production setting).
+# post:  the default targets are only the spectra and renders; HBT-HERONS is run afterwards with `snakemake hbt_all`
+#        and nothing is pruned. Use it while testing, e.g. a dense output list that is subsampled later.
+hbt_mode: @HBT_MODE@
+
 # Slurm settings passed to the HBT sbatch script (see that script for the layout).
 hbt_nodes: @HBT_NODES@
 hbt_time:  "@HBT_TIME@"
